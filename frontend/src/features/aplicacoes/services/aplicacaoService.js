@@ -38,3 +38,32 @@ export async function registrarAplicacao(dados) {
         };
     }
 }
+
+/** Cancela a aplicação com motivo (somente Gestor). */
+export async function cancelarAplicacao(id, motivo) {
+    let resposta;
+
+    try {
+        resposta = await apiFetch(`/aplicacoes/${id}/cancelamento`, {
+            method: 'PATCH',
+            body: JSON.stringify({ motivo }),
+        });
+    } catch {
+        return {
+            ok: false,
+            ...ERRO_DE_REDE,
+        };
+    }
+
+    if (!resposta.ok) {
+        return {
+            ok: false,
+            ...(await extrairErro(resposta)),
+        };
+    }
+
+    return {
+        ok: true,
+        dados: await resposta.json(),
+    };
+}

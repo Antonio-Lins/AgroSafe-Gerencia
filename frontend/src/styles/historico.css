@@ -1,0 +1,58 @@
+/* link com aparência de botão (o .btn foi pensado para <button>) */
+.btn.link-btn {
+    display: inline-block;
+    text-decoration: none;
+    text-align: center;
+}
+
+.badge.tipo-aplicacao {
+    background: var(--ok-bg);
+    color: var(--green-d);
+}
+.badge.tipo-colheita {
+    background: var(--amber-bg);
+    color: var(--amber-ink);
+}
+.badge.cancelada {
+    background: var(--red-bg);
+    color: var(--red);
+}
+
+/* registro cancelado: continua visível, mas apagado */
+.tabela tr.hist-cancelado td {
+    color: var(--muted);
+}
+.tabela tr.hist-cancelado .hist-detalhe {
+    text-decoration: line-through;
+}
+.hist-motivo {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--red);
+    margin-top: 0.2rem;
+    max-width: 28ch;
+    overflow-wrap: anywhere;
+}
+
+/* campo de motivo do cancelamento */
+textarea {
+    width: 100%;
+    min-height: 90px;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    resize: vertical;
+}
+textarea:focus {
+    border-color: var(--green);
+}
+textarea.bad {
+    border-color: var(--red);
+}
+.contador {
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: right;
+}

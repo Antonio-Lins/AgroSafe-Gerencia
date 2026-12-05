@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
+import java.util.List;
 
 public interface AplicacaoRepository extends JpaRepository<Aplicacao, Long>{
     // RF01: talhão com aplicações (inclusive canceladas) não pode ser excluído.
@@ -22,4 +23,14 @@ public interface AplicacaoRepository extends JpaRepository<Aplicacao, Long>{
     LocalDate buscarMaiorDataLiberacaoAtiva(
             @Param("talhaoId") Long talhaoId
     );
+
+    // US-23: histórico do talhão (inclusive canceladas), da mais recente para a mais antiga.
+    @Query("""
+            SELECT a
+            FROM Aplicacao a
+            JOIN FETCH a.defensivo
+            WHERE a.talhao.id = :talhaoId
+            ORDER BY a.dataAplicacao DESC, a.id DESC
+            """)
+    List<Aplicacao> buscarHistoricoPorTalhao(@Param("talhaoId") Long talhaoId);
 }

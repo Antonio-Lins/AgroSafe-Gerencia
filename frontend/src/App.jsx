@@ -8,6 +8,7 @@ import Layout from './shared/components/Layout.jsx';
 import Inicio from './features/home/pages/Inicio.jsx';
 
 import TalhoesLista from './features/talhoes/pages/TalhoesLista.jsx';
+import HistoricoTalhao from './features/talhoes/pages/HistoricoTalhao.jsx';
 import DefensivosLista from './features/defensivos/pages/DefensivosLista.jsx';
 import AplicacaoNova from './features/aplicacoes/pages/AplicacaoNova.jsx';
 import RegistrarColheita from './features/colheitas/pages/RegistrarColheita.jsx';
@@ -28,6 +29,12 @@ export default function App() {
                 <Route
                     path="talhoes"
                     element={<TalhoesLista />}
+                />
+
+                {/* SCRUM-65 (US-23): histórico do talhão (Gestor e Operador) */}
+                <Route
+                    path="talhoes/:id/historico"
+                    element={<HistoricoTalhao />}
                 />
 
                 {/* SCRUM-72: CRUD de defensivos */}
