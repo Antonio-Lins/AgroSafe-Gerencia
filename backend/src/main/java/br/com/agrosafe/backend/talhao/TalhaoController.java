@@ -1,5 +1,6 @@
 package br.com.agrosafe.backend.talhao;
 
+import br.com.agrosafe.backend.talhao.dto.HistoricoItemResponse;
 import br.com.agrosafe.backend.talhao.dto.TalhaoRequest;
 import br.com.agrosafe.backend.talhao.dto.TalhaoResponse;
 import jakarta.validation.Valid;
@@ -26,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/talhoes")
 public class TalhaoController {
     private final TalhaoService service;
+    private final HistoricoTalhaoService historicoService;
 
-    public TalhaoController(TalhaoService service) {
+    public TalhaoController(TalhaoService service, HistoricoTalhaoService historicoService) {
         this.service = service;
+        this.historicoService = historicoService;
     }
 
     @GetMapping
@@ -39,6 +42,13 @@ public class TalhaoController {
     @GetMapping("/{id}")
     public TalhaoResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
+    }
+
+    /** US-23: histórico de aplicações e colheitas. Gestor e Operador (somente leitura). */
+    @GetMapping("/{id}/historico")
+    @PreAuthorize("hasAnyRole('GESTOR','OPERADOR')")
+    public List<HistoricoItemResponse> historico(@PathVariable Long id) {
+        return historicoService.consultar(id);
     }
 
     @PostMapping
