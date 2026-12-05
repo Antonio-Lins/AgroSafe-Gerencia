@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Aviso from '../../../shared/components/Aviso.jsx';
 import TalhaoFormModal from '../components/TalhaoFormModal.jsx';
 import ConfirmarExclusaoModal from '../components/ConfirmarExclusaoModal.jsx';
 import { atualizarTalhao, criarTalhao, listarTalhoes, removerTalhao } from '../services/talhaoService.js';
 import '../../../styles/componentes.css';
+import '../../../styles/historico.css';
 
 const formatarHectares = (n) =>
-  Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+    Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 // Tela de registrar colheita (UI-03, SCRUM-70). Se o caminho dela for outro, ajuste só aqui.
 const rotaRegistrarColheita = (talhaoId) => `/colheitas/nova?talhaoId=${talhaoId}`;
@@ -72,136 +73,146 @@ export default function TalhoesLista() {
   const emQuarentena = talhoes?.filter((t) => t.estado === 'EM_QUARENTENA').length ?? 0;
 
   return (
-    <section>
-      <div className="head">
-        <div>
-          <h1>Talhões</h1>
-          {talhoes && (
-            <p>
-              {total} {total === 1 ? 'talhão' : 'talhões'} · {formatarHectares(hectaresTotais)} ha no total ·{' '}
-              {emQuarentena} em quarentena
-            </p>
+      <section>
+        <div className="head">
+          <div>
+            <h1>Talhões</h1>
+            {talhoes && (
+                <p>
+                  {total} {total === 1 ? 'talhão' : 'talhões'} · {formatarHectares(hectaresTotais)} ha no total ·{' '}
+                  {emQuarentena} em quarentena
+                </p>
+            )}
+          </div>
+          {ehGestor && (
+              <button type="button" className="btn" onClick={() => setFormulario({ talhao: null })}>
+                Novo talhão
+              </button>
           )}
         </div>
-        {ehGestor && (
-          <button type="button" className="btn" onClick={() => setFormulario({ talhao: null })}>
-            Novo talhão
-          </button>
+
+        {!ehGestor && (
+            <div className="ro">Você está como Operador: pode consultar, mas só o Gestor cadastra e edita.</div>
         )}
-      </div>
 
-      {!ehGestor && (
-        <div className="ro">Você está como Operador: pode consultar, mas só o Gestor cadastra e edita.</div>
-      )}
-
-      {erroCarga && (
-        <div className="form-err" role="alert">
-          {erroCarga}{' '}
-          <button type="button" className="link" onClick={carregar}>
-            Tentar de novo
-          </button>
-        </div>
-      )}
-
-      {!talhoes && !erroCarga && (
-        <p className="sub" role="status">
-          Carregando talhões...
-        </p>
-      )}
-
-      {talhoes && (
-        <div className="card">
-          {total === 0 ? (
-            <div className="vazio">
-              {ehGestor
-                ? 'Nenhum talhão cadastrado. Clique em “Novo talhão” para começar.'
-                : 'Nenhum talhão cadastrado ainda.'}
+        {erroCarga && (
+            <div className="form-err" role="alert">
+              {erroCarga}{' '}
+              <button type="button" className="link" onClick={carregar}>
+                Tentar de novo
+              </button>
             </div>
-          ) : (
-            <table className="tabela">
-              <thead>
-                <tr>
-                  <th>Código</th>
-                  <th>Cultura</th>
-                  <th className="num">Hectares</th>
-                  <th>Estado</th>
-                  <th>Colheita</th>
-                  {ehGestor && <th></th>}
-                </tr>
-              </thead>
-              <tbody>
-                {talhoes.map((t) => {
-                  const quarentena = t.estado === 'EM_QUARENTENA';
-                  return (
-                    <tr key={t.id}>
-                      <td data-label="Código">
-                        <strong>{t.codigo}</strong>
-                      </td>
-                      <td data-label="Cultura">{t.cultura}</td>
-                      <td data-label="Hectares" className="num">
-                        {formatarHectares(t.hectares)}
-                      </td>
-                      <td data-label="Estado">
+        )}
+
+        {!talhoes && !erroCarga && (
+            <p className="sub" role="status">
+              Carregando talhões...
+            </p>
+        )}
+
+        {talhoes && (
+            <div className="card">
+              {total === 0 ? (
+                  <div className="vazio">
+                    {ehGestor
+                        ? 'Nenhum talhão cadastrado. Clique em “Novo talhão” para começar.'
+                        : 'Nenhum talhão cadastrado ainda.'}
+                  </div>
+              ) : (
+                  <table className="tabela">
+                    <thead>
+                    <tr>
+                      <th>Código</th>
+                      <th>Cultura</th>
+                      <th className="num">Hectares</th>
+                      <th>Estado</th>
+                      <th>Colheita</th>
+                      <th>Histórico</th>
+                      {ehGestor && <th></th>}
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {talhoes.map((t) => {
+                      const quarentena = t.estado === 'EM_QUARENTENA';
+                      return (
+                          <tr key={t.id}>
+                            <td data-label="Código">
+                              <strong>{t.codigo}</strong>
+                            </td>
+                            <td data-label="Cultura">{t.cultura}</td>
+                            <td data-label="Hectares" className="num">
+                              {formatarHectares(t.hectares)}
+                            </td>
+                            <td data-label="Estado">
                         <span className={quarentena ? 'badge q' : 'badge'}>
                           {quarentena ? 'Em quarentena' : 'Livre'}
                         </span>
-                      </td>
-                      <td data-label="Colheita">
-                        <div className="colher">
-                          <button
-                            type="button"
-                            className="btn sm"
-                            disabled={quarentena}
-                            aria-describedby={quarentena ? `libera-${t.id}` : undefined}
-                            aria-label={`Colher talhão ${t.codigo}`}
-                            onClick={() => navigate(rotaRegistrarColheita(t.id))}
-                          >
-                            Colher
-                          </button>
-                          {quarentena && t.dataLiberacao && (
-                            <span id={`libera-${t.id}`} className="ate">
+                            </td>
+                            <td data-label="Colheita">
+                              <div className="colher">
+                                <button
+                                    type="button"
+                                    className="btn sm"
+                                    disabled={quarentena}
+                                    aria-describedby={quarentena ? `libera-${t.id}` : undefined}
+                                    aria-label={`Colher talhão ${t.codigo}`}
+                                    onClick={() => navigate(rotaRegistrarColheita(t.id))}
+                                >
+                                  Colher
+                                </button>
+                                {quarentena && t.dataLiberacao && (
+                                    <span id={`libera-${t.id}`} className="ate">
                               libera em {formatarData(t.dataLiberacao)}
                             </span>
-                          )}
-                        </div>
-                      </td>
-                      {ehGestor && (
-                        <td className="acoes">
-                          <button
-                            type="button"
-                            className="btn ghost sm"
-                            aria-label={`Editar talhão ${t.codigo}`}
-                            onClick={() => setFormulario({ talhao: t })}
-                          >
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn ghost sm"
-                            aria-label={`Excluir talhão ${t.codigo}`}
-                            onClick={() => setExcluindo(t)}
-                          >
-                            Excluir
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
+                                )}
+                              </div>
+                            </td>
+                            <td data-label="Histórico">
+                              <Link
+                                  to={`/talhoes/${t.id}/historico`}
+                                  className="btn ghost sm link-btn"
+                                  aria-label={`Ver histórico do talhão ${t.codigo}`}
+                              >
+                                Histórico
+                              </Link>
+                            </td>
+                            {ehGestor && (
+                                <td className="acoes">
+                                  <button
+                                      type="button"
+                                      className="btn ghost sm"
+                                      aria-label={`Editar talhão ${t.codigo}`}
+                                      onClick={() => setFormulario({ talhao: t })}
+                                  >
+                                    Editar
+                                  </button>
+                                  <button
+                                      type="button"
+                                      className="btn ghost sm"
+                                      aria-label={`Excluir talhão ${t.codigo}`}
+                                      onClick={() => setExcluindo(t)}
+                                  >
+                                    Excluir
+                                  </button>
+                                </td>
+                            )}
+                          </tr>
+                      );
+                    })}
+                    </tbody>
+                  </table>
+              )}
+            </div>
+        )}
 
-      {formulario && (
-        <TalhaoFormModal talhao={formulario.talhao} aoSalvar={salvar} aoFechar={() => setFormulario(null)} />
-      )}
-      {excluindo && (
-        <ConfirmarExclusaoModal talhao={excluindo} aoConfirmar={excluir} aoFechar={() => setExcluindo(null)} />
-      )}
+        {formulario && (
+            <TalhaoFormModal talhao={formulario.talhao} aoSalvar={salvar} aoFechar={() => setFormulario(null)} />
+        )}
+        {excluindo && (
+            <ConfirmarExclusaoModal talhao={excluindo} aoConfirmar={excluir} aoFechar={() => setExcluindo(null)} />
+        )}
 
-      <Aviso aviso={aviso} aoFechar={fecharAviso} />
-    </section>
+        <Aviso aviso={aviso} aoFechar={fecharAviso} />
+      </section>
   );
 }

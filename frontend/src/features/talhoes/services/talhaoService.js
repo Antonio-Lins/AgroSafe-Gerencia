@@ -36,3 +36,11 @@ export function atualizarTalhao(id, talhao) {
 export function removerTalhao(id) {
   return chamar(`/talhoes/${id}`, { method: 'DELETE' });
 }
+
+export function buscarTalhao(id) {
+  return chamar(`/talhoes/${id}`);
+}
+
+export function consultarHistorico(id) {
+  return chamar(`/talhoes/${id}/historico`);
+}
