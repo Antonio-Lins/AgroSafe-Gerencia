@@ -15,6 +15,7 @@ import br.com.agrosafe.backend.talhao.EstadoTalhao;
 import br.com.agrosafe.backend.talhao.Talhao;
 import br.com.agrosafe.backend.aplicacao.AplicacaoRepository;
 import br.com.agrosafe.backend.talhao.TalhaoRepository;
+import br.com.agrosafe.backend.colheita.ColheitaRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -41,11 +42,14 @@ public class TalhaoServiceTest {
     @Mock
     private AplicacaoRepository aplicacaoRepository;
 
+    @Mock
+    private ColheitaRepository colheitaRepository;
+
     private TalhaoService service;
 
     @BeforeEach
     void setUp() {
-        service = new TalhaoService(talhaoRepository, aplicacaoRepository, clock);
+        service = new TalhaoService(talhaoRepository, aplicacaoRepository, colheitaRepository, clock);
     }
 
     @Test
@@ -102,14 +106,49 @@ public class TalhaoServiceTest {
     }
 
     @Test
-    void remover_semAplicacoes_removeOTalhao() {
-        Talhao talhao = new Talhao("A1", BigDecimal.TEN, "Soja");
-        when(talhaoRepository.findById(1L)).thenReturn(Optional.of(talhao));
-        when(aplicacaoRepository.existsByTalhaoId(1L)).thenReturn(false);
+    void remover_semHistorico_removeOTalhao() {
+
+        Talhao talhao = new Talhao(
+                "A1", BigDecimal.TEN, "Soja"
+        );
+
+        when(talhaoRepository.findById(1L))
+                .thenReturn(Optional.of(talhao));
+
+        when(aplicacaoRepository.existsByTalhaoId(1L))
+                .thenReturn(false);
+
+        when(colheitaRepository.existsByTalhaoId(1L))
+                .thenReturn(false);
 
         service.remover(1L);
 
         verify(talhaoRepository).delete(talhao);
+    }
+
+    @Test
+    void remover_comColheitas_lancaConflitoENaoRemove() {
+
+        Talhao talhao = new Talhao(
+                "A1", BigDecimal.TEN, "Soja"
+        );
+
+        when(talhaoRepository.findById(1L))
+                .thenReturn(Optional.of(talhao));
+
+        when(aplicacaoRepository.existsByTalhaoId(1L))
+                .thenReturn(false);
+
+        when(colheitaRepository.existsByTalhaoId(1L))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.remover(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("colheitas")
+                .hasMessageContaining("histórico");
+
+        verify(talhaoRepository, never())
+                .delete(any(Talhao.class));
     }
 
     @Test

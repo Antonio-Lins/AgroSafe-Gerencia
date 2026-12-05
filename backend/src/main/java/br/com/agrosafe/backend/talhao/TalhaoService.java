@@ -5,6 +5,7 @@ import br.com.agrosafe.backend.talhao.dto.TalhaoResponse;
 import br.com.agrosafe.backend.shared.exception.BusinessException;
 import br.com.agrosafe.backend.shared.exception.ResourceNotFoundException;
 import br.com.agrosafe.backend.aplicacao.AplicacaoRepository;
+import br.com.agrosafe.backend.colheita.ColheitaRepository;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -17,13 +18,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class TalhaoService {
     private final TalhaoRepository talhaoRepository;
     private final AplicacaoRepository aplicacaoRepository;
+    private final ColheitaRepository colheitaRepository;
     private final Clock clock;
 
     public TalhaoService(TalhaoRepository talhaoRepository,
                          AplicacaoRepository aplicacaoRepository,
+                         ColheitaRepository colheitaRepository,
                          Clock clock) {
         this.talhaoRepository = talhaoRepository;
         this.aplicacaoRepository = aplicacaoRepository;
+        this.colheitaRepository = colheitaRepository;
         this.clock = clock;
     }
 
@@ -65,11 +69,27 @@ public class TalhaoService {
 
     @Transactional
     public void remover(Long id) {
+
         Talhao talhao = buscarEntidade(id);
+
         if (aplicacaoRepository.existsByTalhaoId(id)) {
-            throw new BusinessException("Não é possível excluir o talhão \"" + talhao.getCodigo()
-                    + "\": há aplicações registradas e o histórico deve ser preservado.");
+            throw new BusinessException(
+                    "Não é possível excluir o talhão \""
+                            + talhao.getCodigo()
+                            + "\": há aplicações registradas "
+                            + "e o histórico deve ser preservado."
+            );
         }
+
+        if (colheitaRepository.existsByTalhaoId(id)) {
+            throw new BusinessException(
+                    "Não é possível excluir o talhão \""
+                            + talhao.getCodigo()
+                            + "\": há colheitas registradas "
+                            + "e o histórico deve ser preservado."
+            );
+        }
+
         talhaoRepository.delete(talhao);
     }
 
