@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import EstadoTalhao from '../../../shared/components/EstadoTalhao.jsx';
 
 export default function TalhaoCard({ talhao }) {
     const emQuarentena = talhao.estado === 'EM_QUARENTENA';
@@ -30,8 +31,8 @@ export default function TalhaoCard({ talhao }) {
                 <h2>Talhão {talhao.codigo}</h2>
 
                 <span className="painel-talhao-estado">
-          {emQuarentena ? 'Em quarentena' : 'Livre'}
-        </span>
+                    <EstadoTalhao estado={talhao.estado} />
+                </span>
             </div>
 
             <div className="painel-talhao-informacoes">
