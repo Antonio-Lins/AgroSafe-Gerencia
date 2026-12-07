@@ -10,13 +10,17 @@ import {
 Given('que existe um talhão cadastrado', () => {
 
     criarTalhao()
-        .as('talhaoTeste');
+        .as('talhaoTeste', {
+            type: 'static',
+        });
 });
 
 Given('que existe um defensivo cadastrado', () => {
 
     criarDefensivo()
-        .as('defensivoTeste');
+        .as('defensivoTeste', {
+            type: 'static',
+        });
 });
 
 Given(
@@ -26,7 +30,9 @@ Given(
         criarDefensivo({
             diasCarencia: dias,
         })
-            .as('defensivoTeste');
+            .as('defensivoTeste', {
+                type: 'static',
+            });
     }
 );
 
@@ -40,5 +46,7 @@ Given('que existe um talhão livre para colheita', () => {
 
             return talhao;
         })
-        .as('talhaoTeste');
+        .as('talhaoTeste', {
+            type: 'static',
+        });
 });
