@@ -119,6 +119,38 @@ When('clico no botão Sair', () => {
         .should('be.oneOf', [200, 204]);
 });
 
+When('informo o e-mail {string}', (email) => {
+
+    cy.get('#email').clear();
+
+    if (email !== '') {
+        cy.get('#email').type(email);
+    }
+});
+
+When('informo a senha {string}', (senha) => {
+
+    cy.get('#senha').clear();
+
+    if (senha !== '') {
+        cy.get('#senha').type(senha, {
+            log: false,
+        });
+    }
+});
+
+When('tento entrar com credenciais inválidas', () => {
+
+    cy.intercept(
+        'POST',
+        '**/api/auth/login'
+    ).as('loginInvalido');
+
+    cy.contains('button', /^Entrar$/)
+        .should('be.enabled')
+        .click();
+});
+
 // ---------------------------------------------------------
 // Then - Então
 // ---------------------------------------------------------
@@ -162,5 +194,76 @@ Then(
         })
             .its('status')
             .should('eq', 401);
+    }
+);
+
+Then('o login deve ser rejeitado', () => {
+
+    cy.wait('@loginInvalido')
+        .its('response.statusCode')
+        .should('eq', 401);
+
+    cy.get('[role="alert"]')
+        .should('be.visible')
+        .and('have.text', 'E-mail ou senha inválidos.');
+});
+
+Then('devo permanecer na página de login', () => {
+
+    cy.location('pathname')
+        .should('eq', '/login');
+
+    cy.get('#email')
+        .should('be.visible');
+
+    cy.get('#senha')
+        .should('be.visible');
+});
+
+Then('não devo possuir uma sessão autenticada', () => {
+
+    cy.request({
+        method: 'GET',
+        url: '/api/auth/me',
+        failOnStatusCode: false,
+    })
+        .its('status')
+        .should('eq', 401);
+});
+
+Then(
+    'o formulário não deve permitir o login incompleto',
+    () => {
+
+        cy.intercept(
+            'POST',
+            '**/api/auth/login'
+        ).as('loginIncompleto');
+
+        cy.contains('button', /^Entrar$/)
+            .then(($botao) => {
+
+                if ($botao.is(':disabled')) {
+
+                    expect($botao).to.be.disabled;
+
+                } else {
+
+                    cy.wrap($botao).click();
+
+                    cy.get('.err')
+                        .filter(':visible')
+                        .should(($elementos) => {
+
+                            const mensagem =
+                                $elementos.text().trim();
+
+                            expect(mensagem).not.to.equal('');
+                        });
+                }
+            });
+
+        cy.get('@loginIncompleto.all')
+            .should('have.length', 0);
     }
 );
