@@ -11,9 +11,11 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
 @Table(name = "aplicacoes")
@@ -40,6 +42,10 @@ public class Aplicacao {
 
     @Column(name = "data_liberacao_calculada", nullable = false)
     private LocalDate dataLiberacaoCalculada;
+
+    // US-25: momento em que o registro foi feito (nulo só em registros anteriores à V4).
+    @Column(name = "registrada_em")
+    private LocalDateTime registradaEm;
 
     @Column(nullable = false)
     private boolean cancelada = false;
@@ -68,6 +74,18 @@ public class Aplicacao {
         this.usuario = usuario;
         this.dataAplicacao = dataAplicacao;
         this.dataLiberacaoCalculada = dataLiberacaoCalculada;
+    }
+
+    // US-25: carimba a data/hora do registro (o serviço informa via Clock; isto é só uma garantia).
+    @PrePersist
+    void carimbarRegistro() {
+        if (registradaEm == null) {
+            registradaEm = LocalDateTime.now(ZoneId.of("America/Fortaleza"));
+        }
+    }
+
+    public void registrarEm(LocalDateTime dataHora) {
+        this.registradaEm = dataHora;
     }
 
     // US-20: registra o cancelamento sem excluir a aplicação.
@@ -100,6 +118,10 @@ public class Aplicacao {
 
     public LocalDate getDataLiberacaoCalculada() {
         return dataLiberacaoCalculada;
+    }
+
+    public LocalDateTime getRegistradaEm() {
+        return registradaEm;
     }
 
     public boolean isCancelada() {
