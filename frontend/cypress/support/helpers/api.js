@@ -77,3 +77,22 @@ export function consultarDefensivo(id) {
             return resposta.body;
         });
 }
+
+export function criarAplicacao(dados) {
+
+    return cy.request({
+        method: 'POST',
+        url: '/aplicacoes',
+        body: dados,
+    })
+        .then((resposta) => {
+
+            expect(resposta.status)
+                .to.equal(201);
+
+            expect(resposta.body)
+                .to.have.property('id');
+
+            return resposta.body;
+        });
+}
