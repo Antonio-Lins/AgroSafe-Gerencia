@@ -250,3 +250,21 @@ input.bad {
     animation: none !important;
   }
 }
+
+/* RD-07: dimensionamento dos campos em telas pequenas */
+@media (max-width: 600px) {
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .err,
+  .form-err,
+  .form-ok {
+    overflow-wrap: anywhere;
+  }
+}
