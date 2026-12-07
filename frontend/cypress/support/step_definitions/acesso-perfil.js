@@ -179,3 +179,35 @@ Then(
             .and('contain.text', 'Gestor');
     }
 );
+
+Then(
+    'devo visualizar o talhão criado para o teste',
+    () => {
+
+        cy.get('@talhaoTeste')
+            .then((talhao) => {
+
+                cy.contains(
+                    '.app-conteudo',
+                    talhao.codigo
+                )
+                    .should('be.visible');
+            });
+    }
+);
+
+Then(
+    'devo visualizar o defensivo criado para o teste',
+    () => {
+
+        cy.get('@defensivoTeste')
+            .then((defensivo) => {
+
+                cy.contains(
+                    '.app-conteudo',
+                    defensivo.nomeComercial
+                )
+                    .should('be.visible');
+            });
+    }
+);

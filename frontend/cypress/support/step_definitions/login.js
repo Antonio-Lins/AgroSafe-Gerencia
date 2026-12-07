@@ -75,6 +75,14 @@ Given(
     'que estou autenticado como {word}',
     (perfil) => {
 
+        cy.request({
+            method: 'POST',
+            url: '/api/auth/logout',
+        });
+
+        cy.clearCookies();
+        cy.clearLocalStorage();
+
         abrirLogin();
 
         selecionarContaDemo(perfil);

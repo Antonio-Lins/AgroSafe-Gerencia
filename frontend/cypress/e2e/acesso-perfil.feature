@@ -26,18 +26,24 @@ Funcionalidade: Controle de acesso por perfil
 
   @CT-07 @excecao
   Cenário: Operador pode consultar mas não cadastrar talhões
-    Dado que estou autenticado como Operador
+    Dado que estou autenticado como Gestor
+    E que existe um talhão cadastrado
+    E que estou autenticado como Operador
     Quando acesso a listagem de talhões
     Então devo visualizar a listagem de talhões
+    E devo visualizar o talhão criado para o teste
     E não devo visualizar a opção "Novo talhão"
     E não devo visualizar ações de edição ou exclusão
     E devo visualizar a mensagem de acesso restrito ao Gestor
 
   @CT-07 @excecao
   Cenário: Operador pode consultar mas não cadastrar defensivos
-    Dado que estou autenticado como Operador
+    Dado que estou autenticado como Gestor
+    E que existe um defensivo cadastrado
+    E que estou autenticado como Operador
     Quando acesso a listagem de defensivos
     Então devo visualizar a listagem de defensivos
+    E devo visualizar o defensivo criado para o teste
     E não devo visualizar a opção "Novo defensivo"
     E não devo visualizar ações de edição ou exclusão
     E devo visualizar a mensagem de acesso restrito ao Gestor
