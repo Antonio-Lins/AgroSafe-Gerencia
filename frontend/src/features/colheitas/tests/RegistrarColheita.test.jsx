@@ -372,4 +372,75 @@ describe('RegistrarColheita - UI03', () => {
             registrarColheita
         ).toHaveBeenCalledTimes(1);
     });
+
+
+    it('permite uma nova tentativa após falha de conexão (RD-08)', async () => {
+
+        registrarColheita
+            .mockResolvedValueOnce({
+                ok: false,
+                status: 0,
+                mensagem:
+                    'Não foi possível conectar ao servidor.',
+                campos: {},
+            })
+            .mockResolvedValueOnce({
+                ok: true,
+                dados: {
+                    id: 10,
+                },
+            });
+
+        renderizarTela();
+
+        await preencherFormulario();
+        await confirmarRegistro();
+
+        expect(
+            await screen.findByRole('alert')
+        ).toHaveTextContent(
+            'Não foi possível conectar ao servidor.'
+        );
+
+        expect(
+            screen.getByLabelText('Quantidade')
+        ).toHaveValue(500);
+
+        expect(
+            screen.getByLabelText('Data da colheita')
+        ).toHaveValue('2026-11-26');
+
+        expect(
+            screen.getByLabelText('Talhão')
+        ).toHaveValue('1');
+
+        // Nova tentativa sem preencher novamente.
+        await confirmarRegistro();
+
+        expect(
+            await screen.findByText(
+                'Colheita registrada com sucesso!'
+            )
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByRole('alert')
+        ).not.toBeInTheDocument();
+
+        expect(registrarColheita)
+            .toHaveBeenCalledTimes(2);
+
+        const dadosEsperados = {
+            talhaoId: 1,
+            dataColheita: '2026-11-26',
+            quantidade: 500,
+        };
+
+        expect(registrarColheita)
+            .toHaveBeenNthCalledWith(1, dadosEsperados);
+
+        expect(registrarColheita)
+            .toHaveBeenNthCalledWith(2, dadosEsperados);
+    });
+
 });
