@@ -71,16 +71,23 @@ Given('que não estou autenticado', () => {
     abrirLogin();
 });
 
-Given('que estou autenticado como Gestor', () => {
+Given(
+    'que estou autenticado como {word}',
+    (perfil) => {
 
-    abrirLogin();
+        abrirLogin();
 
-    selecionarContaDemo('Gestor');
+        selecionarContaDemo(perfil);
 
-    realizarLogin();
+        realizarLogin();
 
-    verificarPainel();
-});
+        verificarPainel();
+
+        cy.get('.app-usuario-perfil')
+            .should('be.visible')
+            .and('have.text', perfil);
+    }
+);
 
 // ---------------------------------------------------------
 // When - Quando
