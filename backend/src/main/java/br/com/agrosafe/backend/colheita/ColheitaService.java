@@ -97,6 +97,7 @@ public class ColheitaService {
                 request.dataColheita(),
                 request.quantidade()
         );
+        colheita.registrarEm(LocalDateTime.now(clock)); // US-25
 
         Colheita salva = colheitaRepository.save(colheita);
 

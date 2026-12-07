@@ -307,7 +307,7 @@ class PreservacaoHistoricoIntegracaoTest {
                         .value("2026-10-05"))
                 .andExpect(jsonPath("$[0].dataLiberacaoCalculada")
                         .value("2026-10-20"))
-                .andExpect(jsonPath("$[0].cancelada")
+                .andExpect(jsonPath("$[0].cancelado")
                         .value(false))
 
                 // Aplicação A.
@@ -319,7 +319,7 @@ class PreservacaoHistoricoIntegracaoTest {
                         .value("2026-10-01"))
                 .andExpect(jsonPath("$[1].dataLiberacaoCalculada")
                         .value("2026-10-11"))
-                .andExpect(jsonPath("$[1].cancelada")
+                .andExpect(jsonPath("$[1].cancelado")
                         .value(false));
     }
 
@@ -362,11 +362,11 @@ class PreservacaoHistoricoIntegracaoTest {
                         .value(idB.intValue()))
                 .andExpect(jsonPath("$[0].dataLiberacaoCalculada")
                         .value("2026-10-20"))
-                .andExpect(jsonPath("$[0].cancelada")
+                .andExpect(jsonPath("$[0].cancelado")
                         .value(true))
                 .andExpect(jsonPath("$[0].motivoCancelamento")
                         .value(motivo))
-                .andExpect(jsonPath("$[0].canceladaEm")
+                .andExpect(jsonPath("$[0].dataHoraCancelamento")
                         .exists())
 
                 // Aplicação A permanece ativa.
@@ -374,7 +374,7 @@ class PreservacaoHistoricoIntegracaoTest {
                         .value(idA.intValue()))
                 .andExpect(jsonPath("$[1].dataLiberacaoCalculada")
                         .value("2026-10-11"))
-                .andExpect(jsonPath("$[1].cancelada")
+                .andExpect(jsonPath("$[1].cancelado")
                         .value(false));
 
         verificarLiberacaoTalhao(LIBERACAO_A);
@@ -513,4 +513,3 @@ class PreservacaoHistoricoIntegracaoTest {
                 .isEqualTo(liberacaoEsperada);
     }
 }
-

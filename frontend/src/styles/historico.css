@@ -56,3 +56,31 @@ textarea.bad {
     font-size: 0.8rem;
     text-align: right;
 }
+
+/* US-25: modal de detalhes do registro */
+.detalhes-lista {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.35rem 1rem;
+    margin: 0.8rem 0 0;
+}
+.detalhes-lista dt {
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+.detalhes-lista dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.detalhes-secao {
+    margin: 1.2rem 0 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+    font-size: 1rem;
+}
+.detalhes-secao-cancelamento {
+    color: var(--red);
+}
+.detalhes-motivo {
+    white-space: pre-wrap;
+}

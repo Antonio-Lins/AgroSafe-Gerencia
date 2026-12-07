@@ -1,4 +1,3 @@
-
 package br.com.agrosafe.backend.colheita;
 
 import br.com.agrosafe.backend.talhao.Talhao;
@@ -7,6 +6,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
 @Table(name = "colheitas")
@@ -29,6 +29,10 @@ public class Colheita {
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal quantidade;
+
+    // US-25: momento em que o registro foi feito (nulo só em registros anteriores à V4).
+    @Column(name = "registrada_em")
+    private LocalDateTime registradaEm;
 
     @Column(nullable = false)
     private boolean cancelada = false;
@@ -58,6 +62,18 @@ public class Colheita {
         this.quantidade = quantidade;
     }
 
+    // US-25: carimba a data/hora do registro (o serviço informa via Clock; isto é só uma garantia).
+    @PrePersist
+    void carimbarRegistro() {
+        if (registradaEm == null) {
+            registradaEm = LocalDateTime.now(ZoneId.of("America/Fortaleza"));
+        }
+    }
+
+    public void registrarEm(LocalDateTime dataHora) {
+        this.registradaEm = dataHora;
+    }
+
     // US-22: registra o cancelamento sem excluir a colheita (o registro original é preservado).
     public void cancelar(String motivo, Usuario responsavel, LocalDateTime dataHora) {
         this.cancelada = true;
@@ -84,6 +100,10 @@ public class Colheita {
 
     public BigDecimal getQuantidade() {
         return quantidade;
+    }
+
+    public LocalDateTime getRegistradaEm() {
+        return registradaEm;
     }
 
     public boolean isCancelada() {
