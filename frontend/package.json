@@ -12,7 +12,7 @@
     "test:ci": "vitest run",
     "e2e:open": "cypress open",
     "e2e:run": "cypress run",
-    "e2e:smoke": "cypress run --env tags=@smoke"
+    "e2e:smoke": "cypress run --expose tags=@smoke,filterSpecs=true,omitFiltered=true"
   },
   "dependencies": {
     "react": "^19.3.1",
