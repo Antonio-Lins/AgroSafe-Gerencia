@@ -5,6 +5,7 @@ import Aviso from '../../../shared/components/Aviso.jsx';
 import TalhaoFormModal from '../components/TalhaoFormModal.jsx';
 import ConfirmarExclusaoModal from '../components/ConfirmarExclusaoModal.jsx';
 import { atualizarTalhao, criarTalhao, listarTalhoes, removerTalhao } from '../services/talhaoService.js';
+import EstadoTalhao from '../../../shared/components/EstadoTalhao.jsx';
 import '../../../styles/componentes.css';
 import '../../../styles/historico.css';
 
@@ -144,9 +145,9 @@ export default function TalhoesLista() {
                               {formatarHectares(t.hectares)}
                             </td>
                             <td data-label="Estado">
-                        <span className={quarentena ? 'badge q' : 'badge'}>
-                          {quarentena ? 'Em quarentena' : 'Livre'}
-                        </span>
+                              <span className={quarentena ? 'badge q' : 'badge'}>
+                                  <EstadoTalhao estado={t.estado} />
+                              </span>
                             </td>
                             <td data-label="Colheita">
                               <div className="colher">

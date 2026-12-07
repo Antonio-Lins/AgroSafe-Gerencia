@@ -106,7 +106,7 @@ describe('TalhaoCard - US17', () => {
         ).toBeInTheDocument();
     });
 
-    it('exibe talhão livre com a classe visual correta', () => {
+    it('exibe talhão livre com texto, ícone e classe visual correta', () => {
         renderizarCard();
 
         expect(
@@ -114,16 +114,32 @@ describe('TalhaoCard - US17', () => {
         ).toBeInTheDocument();
 
         expect(
+            screen.getByTestId('icone-livre')
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByTestId('icone-quarentena')
+        ).not.toBeInTheDocument();
+
+        expect(
             screen.getByRole('article')
         ).toHaveClass('painel-talhao--livre');
     });
 
-    it('exibe talhão em quarentena com data de liberação', () => {
+    it('exibe talhão em quarentena com texto, ícone e data de liberação', () => {
         renderizarCard(talhaoQuarentena);
 
         expect(
             screen.getByText('Em quarentena')
         ).toBeInTheDocument();
+
+        expect(
+            screen.getByTestId('icone-quarentena')
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByTestId('icone-livre')
+        ).not.toBeInTheDocument();
 
         expect(
             screen.getByText('Milho')

@@ -83,11 +83,66 @@
   margin-bottom: 0.4rem;
 }
 
-/* celular (360 px): menu desce para uma segunda linha */
+/* Botão de navegação exclusivo para telas pequenas */
+.btn-menu {
+  display: none;
+}
+
+/* RD-07: navegação responsiva em dispositivos móveis */
 @media (max-width: 600px) {
+  .app-topo {
+    gap: 0.75rem;
+  }
+
+  .btn-menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: none;
+    color: #eaf1df;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
   .app-menu {
+    display: none;
     order: 3;
     flex-basis: 100%;
-    overflow-x: auto;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .app-menu.aberto {
+    display: flex;
+  }
+
+  .app-menu a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.6rem 0.8rem;
+    overflow-wrap: anywhere;
+  }
+
+  .app-usuario {
+    order: 2;
+    flex-basis: 100%;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .app-usuario-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .btn-sair {
+    flex-shrink: 0;
+    min-height: 44px;
   }
 }

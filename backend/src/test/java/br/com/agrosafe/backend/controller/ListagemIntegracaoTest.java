@@ -11,6 +11,7 @@ import br.com.agrosafe.backend.defensivo.DefensivoRepository;
 import br.com.agrosafe.backend.talhao.TalhaoRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Clock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,9 @@ class ListagemIntegracaoTest {
 
     @Autowired
     private DefensivoRepository defensivoRepository;
+
+    @Autowired
+    private Clock clock;
 
     private MockMvc mockMvc;
 
@@ -103,7 +107,7 @@ class ListagemIntegracaoTest {
     @WithMockUser(roles = "GESTOR")
     @DisplayName("CT-08-04: talhão com data de liberação futura aparece EM_QUARENTENA")
     void talhaoComLiberacaoFuturaEstaEmQuarentena() throws Exception {
-        LocalDate liberacao = LocalDate.now().plusDays(5);
+        LocalDate liberacao = LocalDate.now(clock).plusDays(5);
         salvarTalhao("A1", "Soja", liberacao);
 
         mockMvc.perform(get("/talhoes"))
@@ -116,7 +120,7 @@ class ListagemIntegracaoTest {
     @WithMockUser(roles = "GESTOR")
     @DisplayName("CT-08-05: talhão que libera hoje aparece LIVRE (RN04: pode colher no próprio dia)")
     void talhaoQueLiberaHojeEstaLivre() throws Exception {
-        salvarTalhao("A1", "Soja", LocalDate.now());
+        salvarTalhao("A1", "Soja", LocalDate.now(clock));
 
         mockMvc.perform(get("/talhoes"))
                 .andExpect(status().isOk())
@@ -127,7 +131,7 @@ class ListagemIntegracaoTest {
     @WithMockUser(roles = "GESTOR")
     @DisplayName("CT-08-06: talhão com liberação no passado aparece LIVRE")
     void talhaoComLiberacaoPassadaEstaLivre() throws Exception {
-        salvarTalhao("A1", "Soja", LocalDate.now().minusDays(1));
+        salvarTalhao("A1", "Soja", LocalDate.now(clock).minusDays(1));
 
         mockMvc.perform(get("/talhoes"))
                 .andExpect(status().isOk())

@@ -66,6 +66,11 @@
 @media (max-width: 600px) {
     .aplicacao-card {
         padding: 1rem;
+        min-width: 0;
+    }
+
+    .aplicacao-card select {
+        font-size: 16px;
     }
 
     .aplicacao-acoes,

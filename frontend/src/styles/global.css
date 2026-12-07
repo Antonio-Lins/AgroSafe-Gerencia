@@ -250,3 +250,35 @@ input.bad {
     animation: none !important;
   }
 }
+
+/* RD-07: dimensionamento dos campos em telas pequenas */
+@media (max-width: 600px) {
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .err,
+  .form-err,
+  .form-ok {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* RD-09 - Identificação visual dos estados dos talhões */
+.estado-talhao {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+
+.estado-talhao-icone {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
