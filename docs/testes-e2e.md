@@ -1,0 +1,145 @@
+# Testes E2E — AgroSafe
+
+## 1. Objetivo
+
+Os testes end-to-end (E2E) do AgroSafe verificam os principais fluxos de utilização do sistema, considerando a integração entre frontend, backend e banco de dados.
+
+A automação utiliza Cypress e Cucumber, com cenários escritos em Gherkin, seguindo a abordagem BDD e os critérios de aceite das histórias de usuário.
+
+## 2. Tecnologias
+
+- Cypress;
+- @badeball/cypress-cucumber-preprocessor;
+- Gherkin;
+- React e Vite;
+- Spring Boot;
+- H2 em memória;
+- GitHub Actions.
+
+## 3. Estrutura de diretórios
+
+```text
+frontend/
+├── cypress/
+│   ├── e2e/
+│   ├── fixtures/
+│   └── support/
+│       ├── helpers/
+│       ├── step_definitions/
+│       └── e2e.js
+├── cypress.config.js
+└── .cypress-cucumber-preprocessorrc.json
+```
+
+- **e2e:** arquivos `.feature` contendo os cenários Gherkin.
+- **fixtures:** dados-base fictícios utilizados nos testes.
+- **helpers:** funções reutilizáveis para criação de registros pela API, geração de dados únicos e manipulação de datas.
+- **step_definitions:** implementação dos passos definidos nos cenários Gherkin.
+
+## 4. Execução local
+
+O backend deve estar em execução na porta 8080, utilizando um banco dedicado aos testes. Recomenda-se utilizar a configuração padrão com H2 em memória.
+
+Na pasta `frontend`, instalar as dependências:
+
+```bash
+npm ci
+```
+
+Iniciar o frontend:
+
+```bash
+npm run dev
+```
+
+Com o backend e o frontend em execução, utilizar outro terminal na pasta `frontend` para executar um dos comandos abaixo.
+
+### Modo interativo
+
+```bash
+npm run e2e:open
+```
+
+Permite selecionar os arquivos `.feature`, acompanhar a execução e investigar falhas pela interface do Cypress.
+
+### Suíte completa
+
+```bash
+npm run e2e:run
+```
+
+Executa todos os cenários E2E em modo headless.
+
+### Testes smoke
+
+```bash
+npm run e2e:smoke
+```
+
+Executa somente os cenários identificados com a tag `@smoke`.
+
+## 5. Convenções BDD
+
+Os cenários devem ser escritos em português, utilizando `# language: pt` no início dos arquivos `.feature`.
+
+Os arquivos são organizados por funcionalidade, com reutilização de steps sempre que possível.
+
+Tags utilizadas:
+
+| Tag | Finalidade |
+|---|---|
+| @US-XX | História de usuário relacionada |
+| @CT-XX | Caso do plano de teste |
+| @UI-XX | Requisito de interface |
+| @RX | Release relacionada |
+| @smoke | Cenários essenciais |
+| @regressao | Cenários de regressão |
+| @excecao | Cenários de erro ou exceção |
+| @RD-XX | Risco relacionado |
+| @DX | Driver de qualidade relacionado |
+
+## 6. Dados e isolamento dos testes
+
+Cada cenário deve preparar seus próprios dados, evitando dependências de outros cenários ou de registros cadastrados manualmente.
+
+Os helpers utilizam identificadores únicos para evitar conflitos entre execuções.
+
+A preparação de registros pode ser realizada diretamente pela API, enquanto a funcionalidade sob teste deve ser exercitada pela interface.
+
+O banco H2 em memória é reinicializado ao reiniciar o processo do backend. O isolamento do Cypress não implica a limpeza automática do banco entre cenários.
+
+Não executar os testes contra bancos que contenham dados reais.
+
+## 7. Integração contínua
+
+O workflow de CI contém um job dedicado aos testes E2E, responsável por:
+
+1. Configurar Java e Node.js;
+2. Instalar as dependências;
+3. Compilar e iniciar o backend;
+4. Iniciar o frontend;
+5. Aguardar a disponibilidade dos serviços;
+6. Executar a suíte completa do Cypress;
+7. Publicar evidências e logs em caso de falha.
+
+Os artefatos de falhas ficam disponíveis no GitHub Actions por sete dias, sem serem versionados no repositório.
+
+## 8. Cobertura inicial
+
+| Funcionalidade | Execuções automatizadas |
+|---|---:|
+| Autenticação | 9 |
+| Controle de acesso por perfil | 4 |
+| Cadastro de talhões | 3 |
+| Cadastro de defensivos | 4 |
+| Registro de aplicações | 8 |
+| Disponibilidade do botão de colheita | 2 |
+| Registro de colheitas | 8 |
+| Cancelamentos e recálculo da liberação | 7 |
+| **Total** | **45** |
+
+A suíte inicial possui 45 execuções automatizadas, incluindo 14 testes smoke.
+
+A cobertura deverá ser ampliada conforme a evolução das histórias de usuário, dos planos de teste e dos riscos do projeto.
+
+Os testes E2E complementam, mas não substituem, os testes unitários, de integração, de API e de usabilidade.
