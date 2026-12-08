@@ -37,34 +37,47 @@ Given(
         cy.get('@talhaoTeste')
             .then((talhao) => {
 
-                criarDefensivo({
-                    diasCarencia: dias,
-                })
-                    .then((defensivo) => {
+                consultarTalhao(talhao.id)
+                    .then((talhaoAntes) => {
 
-                        const data = hoje();
-
-                        criarAplicacao({
-                            talhaoId: talhao.id,
-                            defensivoId: defensivo.id,
-                            dataAplicacao: data,
+                        criarDefensivo({
+                            diasCarencia: dias,
                         })
-                            .then((aplicacao) => {
+                            .then((defensivo) => {
 
-                                const esperado =
+                                const data = hoje();
+
+                                const liberacaoAplicacao =
                                     adicionarDias(data, dias);
 
-                                expect(
-                                    aplicacao.dataLiberacaoCalculada
-                                ).to.equal(esperado);
+                                const liberacaoAnterior =
+                                    talhaoAntes.dataLiberacao;
 
-                                expect(
-                                    aplicacao.dataLiberacaoTalhao
-                                ).to.equal(esperado);
+                                const liberacaoEsperadaTalhao =
+                                    liberacaoAnterior &&
+                                    liberacaoAnterior > liberacaoAplicacao
+                                        ? liberacaoAnterior
+                                        : liberacaoAplicacao;
 
-                                cy.wrap(aplicacao)
-                                    .as('aplicacaoAnterior', {
-                                        type: 'static',
+                                criarAplicacao({
+                                    talhaoId: talhao.id,
+                                    defensivoId: defensivo.id,
+                                    dataAplicacao: data,
+                                })
+                                    .then((aplicacao) => {
+
+                                        expect(
+                                            aplicacao.dataLiberacaoCalculada
+                                        ).to.equal(liberacaoAplicacao);
+
+                                        expect(
+                                            aplicacao.dataLiberacaoTalhao
+                                        ).to.equal(liberacaoEsperadaTalhao);
+
+                                        cy.wrap(aplicacao)
+                                            .as('aplicacaoAnterior', {
+                                                type: 'static',
+                                            });
                                     });
                             });
                     });
