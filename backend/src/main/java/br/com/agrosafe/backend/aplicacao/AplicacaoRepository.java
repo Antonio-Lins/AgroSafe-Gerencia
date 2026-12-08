@@ -25,10 +25,13 @@ public interface AplicacaoRepository extends JpaRepository<Aplicacao, Long>{
     );
 
     // US-23: histórico do talhão (inclusive canceladas), da mais recente para a mais antiga.
+    // US-25: já traz o autor do registro e quem cancelou, para a auditoria.
     @Query("""
             SELECT a
             FROM Aplicacao a
             JOIN FETCH a.defensivo
+            JOIN FETCH a.usuario
+            LEFT JOIN FETCH a.canceladaPor
             WHERE a.talhao.id = :talhaoId
             ORDER BY a.dataAplicacao DESC, a.id DESC
             """)

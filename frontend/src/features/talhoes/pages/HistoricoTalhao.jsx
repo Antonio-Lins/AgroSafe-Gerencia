@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Aviso from '../../../shared/components/Aviso.jsx';
 import CancelarRegistroModal from '../components/CancelarRegistroModal.jsx';
+import DetalhesRegistroModal from '../components/DetalhesRegistroModal.jsx';
 import { buscarTalhao, consultarHistorico } from '../services/talhaoService.js';
 import { cancelarAplicacao } from '../../aplicacoes/services/aplicacaoService.js';
 import { cancelarColheita } from '../../colheitas/services/colheitaService.js';
@@ -20,16 +21,18 @@ const formatarHectares = (n) =>
 /**
  * US-23: histórico de aplicações e colheitas de um talhão, do mais recente ao mais antigo
  * (a ordem vem pronta do backend). Gestor e Operador consultam; só o Gestor vê o botão de cancelar.
+ * US-25: cada registro tem a ação "Ver detalhes" (autor, data/hora e, se cancelado, dados do cancelamento).
  */
 export default function HistoricoTalhao() {
     const { id } = useParams();
-    const { ehGestor } = useAuth();
+    const { ehGestor, usuario } = useAuth();
 
     const [talhao, setTalhao] = useState(null);
     const [historico, setHistorico] = useState(null); // null = ainda carregando
     const [erro, setErro] = useState(null); // { status, mensagem }
     const [tentativa, setTentativa] = useState(0);
     const [cancelando, setCancelando] = useState(null);
+    const [detalhando, setDetalhando] = useState(null);
     const [aviso, setAviso] = useState(null);
 
     const mostrarAviso = (texto, comErro = false) => setAviso({ id: Date.now(), texto, erro: comErro });
@@ -79,9 +82,11 @@ export default function HistoricoTalhao() {
                     item.tipo === alvo.tipo && item.id === alvo.id
                         ? {
                             ...item,
-                            cancelada: true,
+                            cancelado: true,
                             motivoCancelamento: resultado.dados.motivoCancelamento,
-                            canceladaEm: resultado.dados.canceladaEm,
+                            // Quem cancela é o próprio usuário logado (só o Gestor cancela).
+                            autorCancelamento: usuario?.nome ?? null,
+                            dataHoraCancelamento: resultado.dados.canceladaEm,
                         }
                         : item,
                 ),
@@ -146,7 +151,7 @@ export default function HistoricoTalhao() {
                                 <th>Detalhes</th>
                                 <th>Liberação</th>
                                 <th>Situação</th>
-                                {ehGestor && <th></th>}
+                                <th>Ações</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -156,7 +161,7 @@ export default function HistoricoTalhao() {
                                 return (
                                     <tr
                                         key={`${item.tipo}-${item.id}`}
-                                        className={item.cancelada ? 'hist-cancelado' : undefined}
+                                        className={item.cancelado ? 'hist-cancelado' : undefined}
                                     >
                                         <td data-label="Tipo">
                         <span className={`badge ${ehAplicacao ? 'tipo-aplicacao' : 'tipo-colheita'}`}>
@@ -175,7 +180,7 @@ export default function HistoricoTalhao() {
                                             {ehAplicacao ? formatarData(item.dataLiberacaoCalculada) : '—'}
                                         </td>
                                         <td data-label="Situação">
-                                            {item.cancelada ? (
+                                            {item.cancelado ? (
                                                 <div className="estado">
                                                     <span className="badge cancelada">Cancelada</span>
                                                     <span className="hist-motivo">Motivo: {item.motivoCancelamento}</span>
@@ -184,20 +189,26 @@ export default function HistoricoTalhao() {
                                                 <span className="badge">Ativa</span>
                                             )}
                                         </td>
-                                        {ehGestor && (
-                                            <td className="acoes">
-                                                {!item.cancelada && (
-                                                    <button
-                                                        type="button"
-                                                        className="btn ghost sm"
-                                                        aria-label={`Cancelar ${nome} de ${formatarData(item.dataReferencia)}`}
-                                                        onClick={() => setCancelando(item)}
-                                                    >
-                                                        Cancelar
-                                                    </button>
-                                                )}
-                                            </td>
-                                        )}
+                                        <td className="acoes">
+                                            <button
+                                                type="button"
+                                                className="btn ghost sm"
+                                                aria-label={`Ver detalhes da ${nome} de ${formatarData(item.dataReferencia)}`}
+                                                onClick={() => setDetalhando(item)}
+                                            >
+                                                Ver detalhes
+                                            </button>
+                                            {ehGestor && !item.cancelado && (
+                                                <button
+                                                    type="button"
+                                                    className="btn ghost sm"
+                                                    aria-label={`Cancelar ${nome} de ${formatarData(item.dataReferencia)}`}
+                                                    onClick={() => setCancelando(item)}
+                                                >
+                                                    Cancelar
+                                                </button>
+                                            )}
+                                        </td>
                                     </tr>
                                 );
                             })}
@@ -214,6 +225,8 @@ export default function HistoricoTalhao() {
                     aoFechar={() => setCancelando(null)}
                 />
             )}
+
+            {detalhando && <DetalhesRegistroModal item={detalhando} aoFechar={() => setDetalhando(null)} />}
 
             <Aviso aviso={aviso} aoFechar={fecharAviso} />
         </section>

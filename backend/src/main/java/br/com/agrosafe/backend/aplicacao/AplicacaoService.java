@@ -69,6 +69,7 @@ public class AplicacaoService {
         LocalDate dataLiberacao = defensivo.calcularDataLiberacao(request.dataAplicacao());
         Aplicacao aplicacao = new Aplicacao(talhao, defensivo, usuario,
                 request.dataAplicacao(), dataLiberacao);
+        aplicacao.registrarEm(LocalDateTime.now(clock)); // US-25
         Aplicacao salva = aplicacaoRepository.save(aplicacao);
 
         // RN03: a aplicação e a data do talhão são gravadas na mesma transação.

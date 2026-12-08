@@ -38,9 +38,12 @@ const historicoMock = [
         defensivoNome: null,
         dataLiberacaoCalculada: null,
         quantidade: 500.5,
-        cancelada: false,
+        autorRegistro: 'Operador AgroSafe',
+        dataHoraRegistro: '2026-10-20T17:45:00',
+        cancelado: false,
         motivoCancelamento: null,
-        canceladaEm: null,
+        autorCancelamento: null,
+        dataHoraCancelamento: null,
     },
     {
         tipo: 'APLICACAO',
@@ -50,9 +53,12 @@ const historicoMock = [
         defensivoNome: 'Produto A',
         dataLiberacaoCalculada: '2026-10-25',
         quantidade: null,
-        cancelada: false,
+        autorRegistro: 'Gestor AgroSafe',
+        dataHoraRegistro: '2026-10-10T08:15:00',
+        cancelado: false,
         motivoCancelamento: null,
-        canceladaEm: null,
+        autorCancelamento: null,
+        dataHoraCancelamento: null,
     },
     {
         tipo: 'APLICACAO',
@@ -62,9 +68,12 @@ const historicoMock = [
         defensivoNome: 'Produto B',
         dataLiberacaoCalculada: '2026-10-16',
         quantidade: null,
-        cancelada: true,
+        autorRegistro: 'Operador AgroSafe',
+        dataHoraRegistro: '2026-10-01T07:05:00',
+        cancelado: true,
         motivoCancelamento: 'Aplicação lançada no talhão errado',
-        canceladaEm: '2026-10-02T09:30:00',
+        autorCancelamento: 'Gestor AgroSafe',
+        dataHoraCancelamento: '2026-10-02T09:30:00',
     },
 ];
 
@@ -91,7 +100,7 @@ function linhasDaTabela() {
     return screen.getAllByRole('row').slice(1);
 }
 
-describe('HistoricoTalhao - US-23', () => {
+describe('HistoricoTalhao - US-23 e US-25', () => {
     beforeAll(() => {
         // O jsdom não implementa <dialog>.showModal(); o Modal compartilhado depende dele.
         HTMLDialogElement.prototype.showModal = function showModal() {
@@ -172,7 +181,7 @@ describe('HistoricoTalhao - US-23', () => {
         it('mostra colheita cancelada com o motivo', async () => {
             consultarHistorico.mockResolvedValue({
                 ok: true,
-                dados: [{ ...historicoMock[0], cancelada: true, motivoCancelamento: 'Quantidade digitada errada' }],
+                dados: [{ ...historicoMock[0], cancelado: true, motivoCancelamento: 'Quantidade digitada errada' }],
             });
 
             renderizar();
@@ -182,6 +191,133 @@ describe('HistoricoTalhao - US-23', () => {
 
             expect(within(linha).getByText('Cancelada')).toBeInTheDocument();
             expect(within(linha).getByText('Motivo: Quantidade digitada errada')).toBeInTheDocument();
+        });
+    });
+
+    describe('US-25 — autor e dados de cancelamento no detalhe do registro', () => {
+        async function abrirDetalhes(nomeDoBotao) {
+            const usuario = userEvent.setup();
+            await usuario.click(await screen.findByRole('button', { name: nomeDoBotao }));
+            return screen.findByRole('dialog');
+        }
+
+        it('Cenário 1 — aplicação mostra quem registrou e a data e hora do registro', async () => {
+            renderizar();
+
+            const dialogo = await abrirDetalhes('Ver detalhes da aplicação de 10/10/2026');
+
+            expect(within(dialogo).getByRole('heading', { name: 'Detalhes da aplicação' })).toBeInTheDocument();
+            expect(within(dialogo).getByText('Registrado por')).toBeInTheDocument();
+            expect(within(dialogo).getByText('Gestor AgroSafe')).toBeInTheDocument();
+            expect(within(dialogo).getByText('Data e hora do registro')).toBeInTheDocument();
+            expect(within(dialogo).getByText('10/10/2026 às 08:15')).toBeInTheDocument();
+        });
+
+        it('Cenário 1 — colheita mostra quem registrou e a data e hora do registro', async () => {
+            renderizar();
+
+            const dialogo = await abrirDetalhes('Ver detalhes da colheita de 20/10/2026');
+
+            expect(within(dialogo).getByRole('heading', { name: 'Detalhes da colheita' })).toBeInTheDocument();
+            expect(within(dialogo).getByText('Operador AgroSafe')).toBeInTheDocument();
+            expect(within(dialogo).getByText('20/10/2026 às 17:45')).toBeInTheDocument();
+        });
+
+        it('Cenário 2 — registro cancelado mostra motivo, quem cancelou e quando', async () => {
+            renderizar();
+
+            const dialogo = await abrirDetalhes('Ver detalhes da aplicação de 01/10/2026');
+
+            expect(within(dialogo).getByRole('heading', { name: 'Dados do cancelamento' })).toBeInTheDocument();
+            expect(within(dialogo).getByText('Aplicação lançada no talhão errado')).toBeInTheDocument();
+            expect(within(dialogo).getByText('Cancelado por')).toBeInTheDocument();
+            expect(within(dialogo).getByText('Gestor AgroSafe')).toBeInTheDocument();
+            expect(within(dialogo).getByText('02/10/2026 às 09:30')).toBeInTheDocument();
+            // O autor do registro continua visível, separado de quem cancelou.
+            expect(within(dialogo).getByText('Operador AgroSafe')).toBeInTheDocument();
+            expect(within(dialogo).getByText('01/10/2026 às 07:05')).toBeInTheDocument();
+        });
+
+        it('Cenário 3 — registro ativo não mostra nenhum campo de cancelamento', async () => {
+            renderizar();
+
+            const dialogo = await abrirDetalhes('Ver detalhes da aplicação de 10/10/2026');
+
+            expect(within(dialogo).queryByText(/cancelamento/i)).not.toBeInTheDocument();
+            expect(within(dialogo).queryByText('Cancelado por')).not.toBeInTheDocument();
+            expect(within(dialogo).queryByText('Motivo')).not.toBeInTheDocument();
+            expect(within(dialogo).getByText('Ativa')).toBeInTheDocument();
+        });
+
+        it('Cenário 3 — colheita ativa também não mostra campos de cancelamento', async () => {
+            renderizar();
+
+            const dialogo = await abrirDetalhes('Ver detalhes da colheita de 20/10/2026');
+
+            expect(within(dialogo).queryByText(/cancelamento/i)).not.toBeInTheDocument();
+            expect(within(dialogo).queryByText('Cancelado por')).not.toBeInTheDocument();
+        });
+
+        it('registro antigo, sem hora gravada, mostra "Não registrada" e mantém o autor', async () => {
+            consultarHistorico.mockResolvedValue({
+                ok: true,
+                dados: [{ ...historicoMock[1], dataHoraRegistro: null }],
+            });
+
+            renderizar();
+
+            const dialogo = await abrirDetalhes('Ver detalhes da aplicação de 10/10/2026');
+
+            expect(within(dialogo).getByText('Gestor AgroSafe')).toBeInTheDocument();
+            expect(within(dialogo).getByText('Não registrada')).toBeInTheDocument();
+        });
+
+        it('o Operador também consegue abrir os detalhes', async () => {
+            usarPerfil('OPERADOR');
+
+            renderizar();
+
+            const dialogo = await abrirDetalhes('Ver detalhes da aplicação de 01/10/2026');
+
+            expect(within(dialogo).getByText('Aplicação lançada no talhão errado')).toBeInTheDocument();
+        });
+
+        it('o botão Fechar esconde os detalhes', async () => {
+            const usuario = userEvent.setup();
+            renderizar();
+
+            const dialogo = await abrirDetalhes('Ver detalhes da aplicação de 10/10/2026');
+            await usuario.click(within(dialogo).getByRole('button', { name: 'Fechar' }));
+
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        });
+
+        it('depois de cancelar na tela, os detalhes mostram o motivo, o usuário logado e a hora', async () => {
+            const usuario = userEvent.setup();
+            cancelarAplicacao.mockResolvedValue({
+                ok: true,
+                dados: {
+                    aplicacaoId: 2,
+                    cancelada: true,
+                    motivoCancelamento: 'Defensivo errado',
+                    canceladaEm: '2026-10-12T09:30:00',
+                },
+            });
+
+            renderizar();
+
+            await usuario.click(await screen.findByRole('button', { name: 'Cancelar aplicação de 10/10/2026' }));
+            const dialogoCancelar = await screen.findByRole('dialog');
+            await usuario.type(within(dialogoCancelar).getByLabelText('Motivo do cancelamento'), 'Defensivo errado');
+            await usuario.click(within(dialogoCancelar).getByRole('button', { name: 'Cancelar aplicação' }));
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+            const dialogo = await abrirDetalhes('Ver detalhes da aplicação de 10/10/2026');
+
+            expect(within(dialogo).getByRole('heading', { name: 'Dados do cancelamento' })).toBeInTheDocument();
+            expect(within(dialogo).getByText('Defensivo errado')).toBeInTheDocument();
+            expect(within(dialogo).getByText('Fulano')).toBeInTheDocument();
+            expect(within(dialogo).getByText('12/10/2026 às 09:30')).toBeInTheDocument();
         });
     });
 

@@ -50,6 +50,7 @@ class HistoricoTalhaoServiceTest {
     private Talhao talhao;
     private Defensivo defensivo;
     private Usuario gestor;
+    private Usuario operador;
 
     @BeforeEach
     void setUp() {
@@ -63,6 +64,9 @@ class HistoricoTalhaoServiceTest {
 
         gestor = new Usuario("Gestor", "gestor@agrosafe.com", "hash", Perfil.GESTOR);
         ReflectionTestUtils.setField(gestor, "id", 3L);
+
+        operador = new Usuario("Operador", "operador@agrosafe.com", "hash", Perfil.OPERADOR);
+        ReflectionTestUtils.setField(operador, "id", 4L);
     }
 
     @Test
@@ -105,7 +109,7 @@ class HistoricoTalhaoServiceTest {
         assertThat(item.dataReferencia()).isEqualTo(LocalDate.of(2026, 10, 10));
         assertThat(item.dataLiberacaoCalculada()).isEqualTo(LocalDate.of(2026, 10, 25));
         assertThat(item.quantidade()).isNull();
-        assertThat(item.cancelada()).isFalse();
+        assertThat(item.cancelado()).isFalse();
         assertThat(item.motivoCancelamento()).isNull();
     }
 
@@ -126,7 +130,7 @@ class HistoricoTalhaoServiceTest {
         assertThat(item.quantidade()).isEqualByComparingTo("500.50");
         assertThat(item.defensivoNome()).isNull();
         assertThat(item.dataLiberacaoCalculada()).isNull();
-        assertThat(item.cancelada()).isFalse();
+        assertThat(item.cancelado()).isFalse();
     }
 
     @Test
@@ -162,9 +166,9 @@ class HistoricoTalhaoServiceTest {
 
         HistoricoItemResponse item = service.consultar(TALHAO_ID).get(0);
 
-        assertThat(item.cancelada()).isTrue();
+        assertThat(item.cancelado()).isTrue();
         assertThat(item.motivoCancelamento()).isEqualTo("Aplicação lançada no talhão errado");
-        assertThat(item.canceladaEm()).isEqualTo(canceladaEm);
+        assertThat(item.dataHoraCancelamento()).isEqualTo(canceladaEm);
         // Os dados originais são preservados.
         assertThat(item.defensivoNome()).isEqualTo("Produto A");
         assertThat(item.dataLiberacaoCalculada()).isEqualTo(LocalDate.of(2026, 10, 25));
@@ -183,10 +187,122 @@ class HistoricoTalhaoServiceTest {
 
         HistoricoItemResponse item = service.consultar(TALHAO_ID).get(0);
 
-        assertThat(item.cancelada()).isTrue();
+        assertThat(item.cancelado()).isTrue();
         assertThat(item.motivoCancelamento()).isEqualTo("Quantidade digitada errada");
-        assertThat(item.canceladaEm()).isEqualTo(canceladaEm);
+        assertThat(item.dataHoraCancelamento()).isEqualTo(canceladaEm);
         assertThat(item.quantidade()).isEqualByComparingTo("500.50");
+    }
+
+    // ------------------------------------------------------------------
+    // US-25: autor, data/hora do registro e dados do cancelamento
+    // ------------------------------------------------------------------
+
+    @Test
+    @DisplayName("US-25 Cenário 1 e 3: aplicação ativa traz autor e data/hora do registro e cancelamento nulo")
+    void aplicacaoAtivaTrazAutorEDataHoraSemCancelamento() {
+        LocalDateTime registradaEm = LocalDateTime.of(2026, 10, 10, 8, 15);
+        Aplicacao aplicacao = aplicacao(2L, LocalDate.of(2026, 10, 10));
+        aplicacao.registrarEm(registradaEm);
+
+        when(talhaoRepository.existsById(TALHAO_ID)).thenReturn(true);
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(aplicacao));
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of());
+
+        HistoricoItemResponse item = service.consultar(TALHAO_ID).get(0);
+
+        assertThat(item.autorRegistro()).isEqualTo("Gestor");
+        assertThat(item.dataHoraRegistro()).isEqualTo(registradaEm);
+        assertThat(item.cancelado()).isFalse();
+        assertThat(item.motivoCancelamento()).isNull();
+        assertThat(item.autorCancelamento()).isNull();
+        assertThat(item.dataHoraCancelamento()).isNull();
+    }
+
+    @Test
+    @DisplayName("US-25 Cenário 1 e 3: colheita ativa traz autor e data/hora do registro e cancelamento nulo")
+    void colheitaAtivaTrazAutorEDataHoraSemCancelamento() {
+        LocalDateTime registradaEm = LocalDateTime.of(2026, 10, 20, 17, 45);
+        Colheita colheita = new Colheita(talhao, operador, LocalDate.of(2026, 10, 20), new BigDecimal("500.50"));
+        ReflectionTestUtils.setField(colheita, "id", 10L);
+        colheita.registrarEm(registradaEm);
+
+        when(talhaoRepository.existsById(TALHAO_ID)).thenReturn(true);
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of());
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of(colheita));
+
+        HistoricoItemResponse item = service.consultar(TALHAO_ID).get(0);
+
+        assertThat(item.autorRegistro()).isEqualTo("Operador");
+        assertThat(item.dataHoraRegistro()).isEqualTo(registradaEm);
+        assertThat(item.cancelado()).isFalse();
+        assertThat(item.motivoCancelamento()).isNull();
+        assertThat(item.autorCancelamento()).isNull();
+        assertThat(item.dataHoraCancelamento()).isNull();
+    }
+
+    @Test
+    @DisplayName("US-25 Cenário 2: aplicação cancelada traz motivo, autor e data/hora do cancelamento")
+    void aplicacaoCanceladaTrazMotivoAutorEDataHora() {
+        LocalDateTime registradaEm = LocalDateTime.of(2026, 10, 10, 8, 15);
+        LocalDateTime canceladaEm = LocalDateTime.of(2026, 10, 12, 9, 30);
+        Aplicacao aplicacao = new Aplicacao(talhao, defensivo, operador, LocalDate.of(2026, 10, 10),
+                LocalDate.of(2026, 10, 25));
+        ReflectionTestUtils.setField(aplicacao, "id", 2L);
+        aplicacao.registrarEm(registradaEm);
+        aplicacao.cancelar("Aplicação lançada no talhão errado", gestor, canceladaEm);
+
+        when(talhaoRepository.existsById(TALHAO_ID)).thenReturn(true);
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(aplicacao));
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of());
+
+        HistoricoItemResponse item = service.consultar(TALHAO_ID).get(0);
+
+        // O autor do registro e quem cancelou são pessoas diferentes.
+        assertThat(item.autorRegistro()).isEqualTo("Operador");
+        assertThat(item.dataHoraRegistro()).isEqualTo(registradaEm);
+        assertThat(item.cancelado()).isTrue();
+        assertThat(item.motivoCancelamento()).isEqualTo("Aplicação lançada no talhão errado");
+        assertThat(item.autorCancelamento()).isEqualTo("Gestor");
+        assertThat(item.dataHoraCancelamento()).isEqualTo(canceladaEm);
+    }
+
+    @Test
+    @DisplayName("US-25 Cenário 2: colheita cancelada traz motivo, autor e data/hora do cancelamento")
+    void colheitaCanceladaTrazMotivoAutorEDataHora() {
+        LocalDateTime registradaEm = LocalDateTime.of(2026, 10, 20, 17, 45);
+        LocalDateTime canceladaEm = LocalDateTime.of(2026, 10, 21, 14, 0);
+        Colheita colheita = new Colheita(talhao, operador, LocalDate.of(2026, 10, 20), new BigDecimal("500.50"));
+        ReflectionTestUtils.setField(colheita, "id", 10L);
+        colheita.registrarEm(registradaEm);
+        colheita.cancelar("Quantidade digitada errada", gestor, canceladaEm);
+
+        when(talhaoRepository.existsById(TALHAO_ID)).thenReturn(true);
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of());
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of(colheita));
+
+        HistoricoItemResponse item = service.consultar(TALHAO_ID).get(0);
+
+        assertThat(item.autorRegistro()).isEqualTo("Operador");
+        assertThat(item.dataHoraRegistro()).isEqualTo(registradaEm);
+        assertThat(item.cancelado()).isTrue();
+        assertThat(item.motivoCancelamento()).isEqualTo("Quantidade digitada errada");
+        assertThat(item.autorCancelamento()).isEqualTo("Gestor");
+        assertThat(item.dataHoraCancelamento()).isEqualTo(canceladaEm);
+    }
+
+    @Test
+    @DisplayName("US-25: registro anterior à V4 (sem hora gravada) devolve dataHoraRegistro nula e mantém o autor")
+    void registroSemDataHoraGravadaDevolveNulo() {
+        Aplicacao aplicacao = aplicacao(2L, LocalDate.of(2026, 10, 10));
+
+        when(talhaoRepository.existsById(TALHAO_ID)).thenReturn(true);
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(aplicacao));
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of());
+
+        HistoricoItemResponse item = service.consultar(TALHAO_ID).get(0);
+
+        assertThat(item.autorRegistro()).isEqualTo("Gestor");
+        assertThat(item.dataHoraRegistro()).isNull();
     }
 
     @Test

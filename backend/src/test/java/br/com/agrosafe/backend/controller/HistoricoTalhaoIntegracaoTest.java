@@ -5,6 +5,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,7 +111,7 @@ class HistoricoTalhaoIntegracaoTest {
                 .andExpect(jsonPath("$[0].defensivoNome").value("Produto A"))
                 .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-10"))
                 .andExpect(jsonPath("$[0].dataLiberacaoCalculada").value("2026-10-25"))
-                .andExpect(jsonPath("$[0].cancelada").value(false));
+                .andExpect(jsonPath("$[0].cancelado").value(false));
     }
 
     @Test
@@ -125,7 +127,7 @@ class HistoricoTalhaoIntegracaoTest {
                 .andExpect(jsonPath("$[0].id").exists())
                 .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-20"))
                 .andExpect(jsonPath("$[0].quantidade").value(500.5))
-                .andExpect(jsonPath("$[0].cancelada").value(false));
+                .andExpect(jsonPath("$[0].cancelado").value(false));
     }
 
     @Test
@@ -166,12 +168,12 @@ class HistoricoTalhaoIntegracaoTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 // O registro cancelado continua no histórico, marcado e com o motivo.
                 .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-10"))
-                .andExpect(jsonPath("$[0].cancelada").value(true))
+                .andExpect(jsonPath("$[0].cancelado").value(true))
                 .andExpect(jsonPath("$[0].motivoCancelamento").value("Aplicação lançada no talhão errado"))
-                .andExpect(jsonPath("$[0].canceladaEm").exists())
+                .andExpect(jsonPath("$[0].dataHoraCancelamento").exists())
                 .andExpect(jsonPath("$[0].defensivoNome").value("Produto A"))
                 // O registro ativo não vem marcado.
-                .andExpect(jsonPath("$[1].cancelada").value(false))
+                .andExpect(jsonPath("$[1].cancelado").value(false))
                 .andExpect(jsonPath("$[1].motivoCancelamento").doesNotExist());
     }
 
@@ -189,9 +191,9 @@ class HistoricoTalhaoIntegracaoTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].tipo").value("COLHEITA"))
-                .andExpect(jsonPath("$[0].cancelada").value(true))
+                .andExpect(jsonPath("$[0].cancelado").value(true))
                 .andExpect(jsonPath("$[0].motivoCancelamento").value("Quantidade digitada errada"))
-                .andExpect(jsonPath("$[0].canceladaEm").exists())
+                .andExpect(jsonPath("$[0].dataHoraCancelamento").exists())
                 .andExpect(jsonPath("$[0].quantidade").value(500.5));
     }
 
@@ -302,6 +304,155 @@ class HistoricoTalhaoIntegracaoTest {
     }
 
 
+    // ------------------------------------------------------------------
+    // US-25: autor, data/hora do registro e dados do cancelamento
+    // ------------------------------------------------------------------
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-25-01: aplicação ativa traz autor e data/hora do registro e cancelamento nulo")
+    void aplicacaoAtivaTrazAutorEDataHoraSemCancelamento() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacaoRegistrada(talhao, defensivo, LocalDate.of(2026, 10, 10),
+                LocalDateTime.of(2026, 10, 10, 8, 15));
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].tipo").value("APLICACAO"))
+                .andExpect(jsonPath("$[0].autorRegistro").value(usuarioGestor().getNome()))
+                .andExpect(jsonPath("$[0].dataHoraRegistro").value("2026-10-10T08:15:00"))
+                .andExpect(jsonPath("$[0].cancelado").value(false))
+                .andExpect(jsonPath("$[0].motivoCancelamento").doesNotExist())
+                .andExpect(jsonPath("$[0].autorCancelamento").doesNotExist())
+                .andExpect(jsonPath("$[0].dataHoraCancelamento").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-25-02: colheita ativa traz autor e data/hora do registro e cancelamento nulo")
+    void colheitaAtivaTrazAutorEDataHoraSemCancelamento() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Colheita colheita = new Colheita(talhao, usuarioGestor(), LocalDate.of(2026, 10, 20),
+                new BigDecimal("500.50"));
+        colheita.registrarEm(LocalDateTime.of(2026, 10, 20, 17, 45));
+        colheitaRepository.saveAndFlush(colheita);
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].tipo").value("COLHEITA"))
+                .andExpect(jsonPath("$[0].autorRegistro").value(usuarioGestor().getNome()))
+                .andExpect(jsonPath("$[0].dataHoraRegistro").value("2026-10-20T17:45:00"))
+                .andExpect(jsonPath("$[0].cancelado").value(false))
+                .andExpect(jsonPath("$[0].motivoCancelamento").doesNotExist())
+                .andExpect(jsonPath("$[0].autorCancelamento").doesNotExist())
+                .andExpect(jsonPath("$[0].dataHoraCancelamento").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-25-03: aplicação cancelada traz motivo, autor e data/hora do cancelamento")
+    void aplicacaoCanceladaTrazDadosDoCancelamento() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        Usuario operador = salvarUsuario("Operador Teste", "operador.teste@agrosafe.com", Perfil.OPERADOR);
+        Aplicacao aplicacao = new Aplicacao(talhao, defensivo, operador, LocalDate.of(2026, 10, 10),
+                defensivo.calcularDataLiberacao(LocalDate.of(2026, 10, 10)));
+        aplicacao.registrarEm(LocalDateTime.of(2026, 10, 10, 8, 15));
+        aplicacao.cancelar("Aplicação lançada no talhão errado", usuarioGestor(),
+                LocalDateTime.of(2026, 10, 12, 9, 30));
+        aplicacaoRepository.saveAndFlush(aplicacao);
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].autorRegistro").value("Operador Teste"))
+                .andExpect(jsonPath("$[0].dataHoraRegistro").value("2026-10-10T08:15:00"))
+                .andExpect(jsonPath("$[0].cancelado").value(true))
+                .andExpect(jsonPath("$[0].motivoCancelamento").value("Aplicação lançada no talhão errado"))
+                .andExpect(jsonPath("$[0].autorCancelamento").value(usuarioGestor().getNome()))
+                .andExpect(jsonPath("$[0].dataHoraCancelamento").value("2026-10-12T09:30:00"));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-25-04: colheita cancelada traz motivo, autor e data/hora do cancelamento")
+    void colheitaCanceladaTrazDadosDoCancelamento() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Usuario operador = salvarUsuario("Operador Teste", "operador.teste@agrosafe.com", Perfil.OPERADOR);
+        Colheita colheita = new Colheita(talhao, operador, LocalDate.of(2026, 10, 20),
+                new BigDecimal("500.50"));
+        colheita.registrarEm(LocalDateTime.of(2026, 10, 20, 17, 45));
+        colheita.cancelar("Quantidade digitada errada", usuarioGestor(),
+                LocalDateTime.of(2026, 10, 21, 14, 0));
+        colheitaRepository.saveAndFlush(colheita);
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].autorRegistro").value("Operador Teste"))
+                .andExpect(jsonPath("$[0].dataHoraRegistro").value("2026-10-20T17:45:00"))
+                .andExpect(jsonPath("$[0].cancelado").value(true))
+                .andExpect(jsonPath("$[0].motivoCancelamento").value("Quantidade digitada errada"))
+                .andExpect(jsonPath("$[0].autorCancelamento").value(usuarioGestor().getNome()))
+                .andExpect(jsonPath("$[0].dataHoraCancelamento").value("2026-10-21T14:00:00"));
+    }
+
+    @Test
+    @WithMockUser(username = EMAIL_GESTOR, roles = "GESTOR")
+    @DisplayName("CT-25-05: fluxo real — registrar e cancelar pela API grava autor e data/hora no histórico")
+    void fluxoRealRegistrarECancelarPelaApi() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        usuarioGestor();
+
+        String corpo = """
+                {"talhaoId": %d, "defensivoId": %d, "dataAplicacao": "2026-10-10"}
+                """.formatted(talhao.getId(), defensivo.getId());
+        String resposta = mockMvc.perform(post("/aplicacoes")
+                        .contentType(APPLICATION_JSON)
+                        .content(corpo))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Long id = Long.valueOf(resposta.replaceAll("(?s).*\"id\"\\s*:\\s*(\\d+).*", "$1"));
+
+        // Recém-registrada: autor e hora preenchidos, nada de cancelamento.
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].autorRegistro").value(usuarioGestor().getNome()))
+                .andExpect(jsonPath("$[0].dataHoraRegistro").isNotEmpty())
+                .andExpect(jsonPath("$[0].cancelado").value(false))
+                .andExpect(jsonPath("$[0].dataHoraCancelamento").doesNotExist());
+
+        mockMvc.perform(patch("/aplicacoes/{id}/cancelamento", id)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"motivo\": \"Registrada por engano\"}"))
+                .andExpect(status().isOk());
+
+        // Cancelada: motivo, quem cancelou e quando.
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].cancelado").value(true))
+                .andExpect(jsonPath("$[0].motivoCancelamento").value("Registrada por engano"))
+                .andExpect(jsonPath("$[0].autorCancelamento").value(usuarioGestor().getNome()))
+                .andExpect(jsonPath("$[0].dataHoraCancelamento").isNotEmpty());
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-25-06: registro antigo, sem hora gravada, devolve dataHoraRegistro nula mas mantém o autor")
+    void registroAnteriorAMigrationNaoTemDataHora() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        Aplicacao antiga = salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 10));
+        // Simula um registro anterior à V4: a coluna registrada_em fica nula.
+        ReflectionTestUtils.setField(antiga, "registradaEm", null);
+        aplicacaoRepository.saveAndFlush(antiga);
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].autorRegistro").value(usuarioGestor().getNome()))
+                .andExpect(jsonPath("$[0].dataHoraRegistro").doesNotExist());
+    }
+
     private Talhao salvarTalhao(String codigo) {
         return talhaoRepository.saveAndFlush(new Talhao(codigo, new BigDecimal("12.00"), "Soja"));
     }
@@ -325,5 +476,18 @@ class HistoricoTalhaoIntegracaoTest {
     private Colheita salvarColheita(Talhao talhao, LocalDate dataColheita, String quantidade) {
         return colheitaRepository.saveAndFlush(
                 new Colheita(talhao, usuarioGestor(), dataColheita, new BigDecimal(quantidade)));
+    }
+
+    private Usuario salvarUsuario(String nome, String email, Perfil perfil) {
+        return usuarioRepository.findByEmailIgnoreCase(email)
+                .orElseGet(() -> usuarioRepository.saveAndFlush(new Usuario(nome, email, "hash", perfil)));
+    }
+
+    private Aplicacao salvarAplicacaoRegistrada(Talhao talhao, Defensivo defensivo,
+                                                LocalDate dataAplicacao, LocalDateTime registradaEm) {
+        Aplicacao aplicacao = new Aplicacao(talhao, defensivo, usuarioGestor(),
+                dataAplicacao, defensivo.calcularDataLiberacao(dataAplicacao));
+        aplicacao.registrarEm(registradaEm);
+        return aplicacaoRepository.saveAndFlush(aplicacao);
     }
 }
