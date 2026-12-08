@@ -19,3 +19,6 @@ frontend/cypress/screenshots/
 frontend/cypress/videos/
 frontend/cypress/downloads/
 frontend/cypress.env.json
+
+/backend-e2e.log
+/frontend-e2e.log

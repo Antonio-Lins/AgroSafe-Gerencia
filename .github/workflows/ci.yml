@@ -134,3 +134,106 @@ jobs:
           name: testes-postgresql
           path: backend/target/surefire-reports/
           if-no-files-found: warn
+
+  e2e:
+    name: E2E (Cypress e Cucumber)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      TZ: America/Fortaleza
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Dar permissao ao Maven Wrapper
+        working-directory: backend
+        run: chmod +x mvnw
+
+      - name: Instalar dependencias do frontend
+        run: npm ci
+
+      - name: Verificar instalacao do Cypress
+        run: npx cypress verify
+
+      - name: Compilar backend
+        working-directory: backend
+        run: ./mvnw -B -DskipTests package
+
+      - name: Iniciar backend com H2
+        working-directory: backend
+        run: |
+          nohup ./mvnw -B spring-boot:run > ../backend-e2e.log 2>&1 &
+
+      - name: Aguardar inicializacao do backend
+        run: |
+          for i in $(seq 1 90); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              http://localhost:8080/api/auth/me || true)
+
+            if [ "$STATUS" = "401" ]; then
+              echo "Backend disponivel."
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "Backend nao iniciou corretamente."
+          cat ../backend-e2e.log
+          exit 1
+
+      - name: Iniciar frontend
+        run: |
+          nohup npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > ../frontend-e2e.log 2>&1 &
+
+      - name: Aguardar inicializacao do frontend
+        run: |
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://localhost:5173/ > /dev/null; then
+              echo "Frontend disponivel."
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "Frontend nao iniciou corretamente."
+          cat ../frontend-e2e.log
+          exit 1
+
+      - name: Executar testes E2E
+        run: npm run e2e:run
+
+      - name: Publicar evidencias e diagnostico de falhas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-e2e
+          path: |
+            frontend/cypress/screenshots/
+            frontend/cypress/videos/
+            backend-e2e.log
+            frontend-e2e.log
+          retention-days: 7
+          if-no-files-found: warn
