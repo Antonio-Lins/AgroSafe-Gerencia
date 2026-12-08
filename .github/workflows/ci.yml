@@ -54,7 +54,7 @@ jobs:
           if-no-files-found: warn
 
   frontend:
-    name: Frontend (lint e build)
+    name: Frontend (lint, testes e build)
     runs-on: ubuntu-latest
 
     defaults:
@@ -77,6 +77,9 @@ jobs:
 
       - name: Executar ESLint
         run: npm run lint
+
+      - name: Executar testes Vitest
+        run: npm run test:ci
 
       - name: Compilar frontend React
         run: npm run build
@@ -122,10 +125,10 @@ jobs:
       - name: Dar permissao ao Maven Wrapper
         run: chmod +x mvnw
 
-      - name: Testar migracoes Flyway e esquema JPA
+      - name: Testar migracoes Flyway, esquema JPA e rollback
         env:
           DB_PASSWORD: agrosafe_ci_test
-        run: ./mvnw -B -Dtest=FlywayMigrationIT test
+        run: ./mvnw -B -Dtest=FlywayMigrationIT,AplicacaoRollbackIT test
 
       - name: Publicar resultados PostgreSQL
         if: always()
@@ -187,7 +190,7 @@ jobs:
 
       - name: Aguardar inicializacao do backend
         run: |
-          for i in $(seq 1 90); do
+          for _ in $(seq 1 90); do
             STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
               http://localhost:8080/api/auth/me || true)
 
@@ -209,7 +212,7 @@ jobs:
 
       - name: Aguardar inicializacao do frontend
         run: |
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl --fail --silent http://localhost:5173/ > /dev/null; then
               echo "Frontend disponivel."
               exit 0
