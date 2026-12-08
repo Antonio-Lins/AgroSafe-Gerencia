@@ -302,6 +302,7 @@ Then(
     }
 );
 
+
 Then(
     'o registro deve permanecer cancelado no histórico',
     () => {
@@ -349,14 +350,18 @@ Then(
 
                                 expect(persistido).to.exist;
 
-                                expect(persistido.cancelada)
+                                expect(persistido.cancelado)
                                     .to.equal(true);
 
                                 expect(persistido.motivoCancelamento)
                                     .to.equal(motivo);
 
-                                expect(persistido.canceladaEm)
+                                expect(persistido.dataHoraCancelamento)
                                     .to.exist;
+
+                                expect(persistido.autorCancelamento)
+                                    .to.be.a('string')
+                                    .and.not.be.empty;
 
                                 expect(persistido.dataReferencia)
                                     .to.equal(
@@ -374,11 +379,18 @@ Then(
 
                                 expect(persistido.defensivoId)
                                     .to.equal(registro.defensivoId);
+
+                                expect(persistido.autorRegistro)
+                                    .to.equal(registro.autorRegistro);
+
+                                expect(persistido.dataHoraRegistro)
+                                    .to.equal(registro.dataHoraRegistro);
                             });
                     });
             });
     }
 );
+
 
 Then(
     'o talhão deve ficar livre após o cancelamento',
@@ -460,6 +472,7 @@ Then(
     }
 );
 
+
 Then(
     'o registro deve permanecer ativo no backend',
     () => {
@@ -478,13 +491,16 @@ Then(
 
                         expect(persistido).to.exist;
 
-                        expect(persistido.cancelada)
+                        expect(persistido.cancelado)
                             .to.equal(false);
 
                         expect(persistido.motivoCancelamento)
                             .to.equal(null);
 
-                        expect(persistido.canceladaEm)
+                        expect(persistido.dataHoraCancelamento)
+                            .to.equal(null);
+
+                        expect(persistido.autorCancelamento)
                             .to.equal(null);
                     });
 
@@ -509,6 +525,7 @@ Then(
             });
     }
 );
+
 
 Then(
     'o Operador deve visualizar os registros sem ações de cancelamento',
