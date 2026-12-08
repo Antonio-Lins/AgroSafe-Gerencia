@@ -96,3 +96,22 @@ export function criarAplicacao(dados) {
             return resposta.body;
         });
 }
+
+export function criarColheita(dados) {
+
+    return cy.request({
+        method: 'POST',
+        url: '/colheitas',
+        body: dados,
+    })
+        .then((resposta) => {
+
+            expect(resposta.status)
+                .to.equal(201);
+
+            expect(resposta.body)
+                .to.have.property('id');
+
+            return resposta.body;
+        });
+}
