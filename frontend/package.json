@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "lint": "eslint src",
     "test": "vitest",
-    "test:ci": "vitest run"
+    "test:ci": "vitest run",
+    "e2e:open": "cypress open",
+    "e2e:run": "cypress run",
+    "e2e:smoke": "cypress run --expose tags=@smoke,filterSpecs=true,omitFiltered=true"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -17,11 +20,15 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
+    "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
     "@eslint/js": "^9.39.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@vitejs/plugin-react": "^6.3.0",
+    "cypress": "^16.5.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",

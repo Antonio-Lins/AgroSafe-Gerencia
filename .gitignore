@@ -13,3 +13,12 @@ frontend/dist/
 
 # Arquivos temporarios
 *.log
+
+# Cypress - artefatos de execução
+frontend/cypress/screenshots/
+frontend/cypress/videos/
+frontend/cypress/downloads/
+frontend/cypress.env.json
+
+/backend-e2e.log
+/frontend-e2e.log

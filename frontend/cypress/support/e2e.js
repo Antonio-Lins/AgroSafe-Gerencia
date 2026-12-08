@@ -1,0 +1,1 @@
+// Configurações e comandos compartilhados pelos testes E2E.

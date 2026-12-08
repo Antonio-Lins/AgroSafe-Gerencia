@@ -1,0 +1,12 @@
+{
+  "valido": {
+    "nomeComercial": "E2E-Defensivo",
+    "principioAtivo": "Principio ativo de teste",
+    "diasCarencia": 7
+  },
+  "carenciaLonga": {
+    "nomeComercial": "E2E-Defensivo-Longo",
+    "principioAtivo": "Principio ativo de teste",
+    "diasCarencia": 30
+  }
+}
