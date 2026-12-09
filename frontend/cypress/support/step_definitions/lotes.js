@@ -10,7 +10,12 @@ import {
     prepararTresLotes,
     dataRelativa,
     formatarDataLote,
+    consultarLoteApi,
+    cancelarColheitaLote,
 } from '../helpers/lotes.js';
+
+const MOTIVO_CANCELAMENTO_LOTE =
+    'Colheita registrada por engano - teste E2E';
 
 function autenticarPerfilLotes(perfil) {
     cy.request({
@@ -581,5 +586,353 @@ Then(
                 /Exportar relatório/i,
             ).should('not.exist');
         });
+    },
+);
+
+// US-36: acesso ao histórico para cancelar a colheita.
+
+When(
+    'acesso o histórico do talhão para cancelar uma colheita',
+    () => {
+        cy.get('@talhaoLotes').then((talhao) => {
+
+            cy.intercept({
+                method: 'GET',
+                pathname: '/talhoes',
+            }).as('talhoesParaCancelamentoLote');
+
+            cy.get('#app-menu')
+                .contains('a', /^Talhões$/)
+                .click();
+
+            cy.wait('@talhoesParaCancelamentoLote')
+                .its('response.statusCode')
+                .should('eq', 200);
+
+            cy.intercept({
+                method: 'GET',
+                pathname: `/talhoes/${talhao.id}`,
+            }).as('talhaoParaCancelamentoLote');
+
+            cy.intercept({
+                method: 'GET',
+                pathname: `/talhoes/${talhao.id}/historico`,
+            }).as('historicoParaCancelamentoLote');
+
+            cy.get(
+                `a[aria-label="Ver histórico do talhão ${talhao.codigo}"]`,
+            )
+                .should('be.visible')
+                .click();
+
+            cy.wait('@talhaoParaCancelamentoLote')
+                .its('response.statusCode')
+                .should('eq', 200);
+
+            cy.wait('@historicoParaCancelamentoLote')
+                .its('response.statusCode')
+                .should('eq', 200);
+
+            cy.location('pathname')
+                .should(
+                    'eq',
+                    `/talhoes/${talhao.id}/historico`,
+                );
+        });
+    },
+);
+
+When(
+    'cancelo a colheita do lote mais recente pela interface',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            const lote = lotes[0];
+
+            cy.intercept({
+                method: 'PATCH',
+                pathname:
+                    `/colheitas/${lote.colheitaId}/cancelamento`,
+            }).as('cancelarColheitaDoLote');
+
+            cy.contains(
+                'tbody tr',
+                formatarDataLote(lote.dataColheita),
+            )
+                .should('be.visible')
+                .within(() => {
+
+                    cy.contains(
+                        'button',
+                        /^Cancelar$/,
+                    ).click();
+                });
+
+            cy.get('#cancelamento-motivo')
+                .should('be.visible')
+                .clear()
+                .type(MOTIVO_CANCELAMENTO_LOTE);
+
+            cy.contains(
+                'button[type="submit"]',
+                /^Cancelar colheita$/,
+            )
+                .should('be.visible')
+                .and('be.enabled')
+                .click();
+
+            cy.wait('@cancelarColheitaDoLote')
+                .then(({ request, response }) => {
+
+                    expect(request.body.motivo)
+                        .to.equal(
+                        MOTIVO_CANCELAMENTO_LOTE,
+                    );
+
+                    expect(response.statusCode)
+                        .to.equal(200);
+
+                    expect(response.body.cancelada)
+                        .to.equal(true);
+                });
+
+            consultarLoteApi(lote.codigo)
+                .then((persistido) => {
+
+                    expect(persistido.cancelado)
+                        .to.equal(true);
+
+                    expect(persistido.motivoCancelamento)
+                        .to.equal(
+                        MOTIVO_CANCELAMENTO_LOTE,
+                    );
+                });
+        });
+    },
+);
+
+Given(
+    'que a colheita do lote mais recente está cancelada',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            const lote = lotes[0];
+
+            cancelarColheitaLote(
+                lote.colheitaId,
+                MOTIVO_CANCELAMENTO_LOTE,
+            ).then((colheita) => {
+
+                expect(colheita.cancelada)
+                    .to.equal(true);
+            });
+
+            consultarLoteApi(lote.codigo)
+                .then((persistido) => {
+
+                    expect(persistido.cancelado)
+                        .to.equal(true);
+
+                    expect(persistido.motivoCancelamento)
+                        .to.equal(
+                        MOTIVO_CANCELAMENTO_LOTE,
+                    );
+                });
+        });
+    },
+);
+
+Then(
+    'o lote correspondente deve aparecer como cancelado',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            const lote = lotes[0];
+
+            verificarLote({
+                ...lote,
+                cancelado: true,
+            });
+
+            localizarLote(lote.codigo)
+                .find('.estado-lote')
+                .should(
+                    'have.class',
+                    'estado-lote--cancelado',
+                )
+                .and('contain.text', 'Cancelado')
+                .find('svg')
+                .should('be.visible');
+        });
+    },
+);
+
+Then(
+    'os demais lotes devem permanecer ativos',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            tabelaLotes()
+                .find('tbody tr')
+                .should('have.length', 3);
+
+            lotes.slice(1).forEach((lote) => {
+
+                verificarLote(lote);
+
+                consultarLoteApi(lote.codigo)
+                    .then((persistido) => {
+
+                        expect(persistido.cancelado)
+                            .to.equal(false);
+
+                        expect(
+                            persistido.motivoCancelamento,
+                        ).to.equal(null);
+                    });
+            });
+        });
+    },
+);
+
+Then(
+    'devo visualizar a situação e o motivo do cancelamento do lote',
+    () => {
+        cy.get('@loteSelecionado').then((lote) => {
+
+            cy.contains(
+                'h1',
+                'Rastreabilidade do lote',
+            ).should('be.visible');
+
+            cy.get('.lote-resumo')
+                .should('be.visible')
+                .within(() => {
+
+                    cy.contains(lote.codigo)
+                        .should('be.visible');
+
+                    cy.contains(
+                        formatarDataLote(
+                            lote.dataColheita,
+                        ),
+                    ).should('be.visible');
+
+                    cy.contains(
+                        String(lote.quantidade),
+                    ).should('be.visible');
+
+                    cy.get('.estado-lote')
+                        .should(
+                            'have.class',
+                            'estado-lote--cancelado',
+                        )
+                        .and(
+                            'contain.text',
+                            'Cancelado',
+                        );
+                });
+
+            cy.get('.lote-cancelamento')
+                .should('be.visible')
+                .within(() => {
+
+                    cy.contains('Lote cancelado')
+                        .should('be.visible');
+
+                    cy.contains(
+                        'Motivo do cancelamento:',
+                    ).should('be.visible');
+
+                    cy.contains(
+                        MOTIVO_CANCELAMENTO_LOTE,
+                    ).should('be.visible');
+                });
+
+            cy.contains(
+                'h2',
+                'Aplicações anteriores à colheita',
+            ).should('be.visible');
+
+            cy.contains(
+                'h2',
+                'Aplicações canceladas',
+            ).should('be.visible');
+        });
+    },
+);
+
+Then(
+    'o lote deve permanecer preservado no backend',
+    () => {
+        cy.get('@loteSelecionado').then((original) => {
+
+            consultarLoteApi(original.codigo)
+                .then((persistido) => {
+
+                    expect(persistido.id)
+                        .to.equal(original.id);
+
+                    expect(persistido.codigo)
+                        .to.equal(original.codigo);
+
+                    expect(persistido.colheitaId)
+                        .to.equal(original.colheitaId);
+
+                    expect(persistido.talhaoId)
+                        .to.equal(original.talhaoId);
+
+                    expect(persistido.dataColheita)
+                        .to.equal(original.dataColheita);
+
+                    expect(Number(persistido.quantidade))
+                        .to.equal(
+                        Number(original.quantidade),
+                    );
+
+                    expect(persistido.cancelado)
+                        .to.equal(true);
+
+                    expect(persistido.motivoCancelamento)
+                        .to.equal(
+                        MOTIVO_CANCELAMENTO_LOTE,
+                    );
+
+                    expect(persistido.aplicacoes)
+                        .to.be.an('array');
+
+                    expect(
+                        persistido.aplicacoesCanceladas,
+                    ).to.be.an('array');
+                });
+        });
+    },
+);
+
+Then(
+    'não deve existir uma ação para reativar o lote',
+    () => {
+        cy.get('.lote-resumo')
+            .should('be.visible');
+
+        cy.contains(
+            'button',
+            /reativar/i,
+        ).should('not.exist');
+
+        cy.contains(
+            'a',
+            /reativar/i,
+        ).should('not.exist');
+    },
+);
+
+Then(
+    'não devo visualizar a opção de exportar o relatório',
+    () => {
+        cy.contains(
+            'button',
+            /exportar relatório/i,
+        ).should('not.exist');
     },
 );
