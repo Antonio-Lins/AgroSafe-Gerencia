@@ -11,7 +11,12 @@ import java.util.List;
  * US-34: resposta da consulta de um lote.
  * "aplicacoes" traz as aplicações não canceladas até a data da colheita;
  * "aplicacoesCanceladas" traz, à parte, as canceladas no mesmo período;
- * "mensagem" só vem preenchida quando não há aplicações ativas anteriores à colheita.
+ * "mensagem" só vem preenchida quando não há aplicações ativas
+ * anteriores à colheita.
+ *
+ * US-36: a situação do lote acompanha o cancelamento da colheita.
+ * O lote cancelado permanece consultável, com seu código e histórico
+ * preservados.
  */
 public record LoteDetalheResponse(
         Long id,
@@ -21,6 +26,8 @@ public record LoteDetalheResponse(
         String talhaoCodigo,
         LocalDate dataColheita,
         BigDecimal quantidade,
+        boolean cancelado,
+        String motivoCancelamento,
         List<AplicacaoDoLoteResponse> aplicacoes,
         List<AplicacaoDoLoteResponse> aplicacoesCanceladas,
         String mensagem
@@ -42,6 +49,8 @@ public record LoteDetalheResponse(
                 lote.getTalhao().getCodigo(),
                 colheita.getDataColheita(),
                 colheita.getQuantidade(),
+                lote.isCancelado(),
+                lote.getMotivoCancelamento(),
                 aplicacoes,
                 aplicacoesCanceladas,
                 mensagem
