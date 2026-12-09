@@ -155,4 +155,72 @@ class LoteServiceTest {
 
         verifyNoInteractions(aplicacaoRepository);
     }
+
+
+    @Test
+    void consultar_loteAtivo_retornaCancelamentoFalso() {
+
+        when(aplicacaoRepository.buscarAteDataColheita(
+                1L, DATA_COLHEITA))
+                .thenReturn(List.of());
+
+        LoteDetalheResponse resposta = service.consultar(CODIGO);
+
+        assertThat(resposta.cancelado()).isFalse();
+        assertThat(resposta.motivoCancelamento()).isNull();
+    }
+
+    @Test
+    void consultar_loteCancelado_preservaDadosEMotivo() {
+
+        Colheita colheita = new Colheita(
+                talhao,
+                usuario,
+                DATA_COLHEITA,
+                new BigDecimal("500.50")
+        );
+
+        colheita.cancelar(
+                "Colheita registrada por engano",
+                usuario,
+                LocalDateTime.of(2026, 10, 20, 10, 0)
+        );
+
+        Lote lote = new Lote(CODIGO, colheita, talhao);
+
+        when(loteRepository.findByCodigo(CODIGO))
+                .thenReturn(Optional.of(lote));
+
+        when(aplicacaoRepository.buscarAteDataColheita(
+                1L, DATA_COLHEITA))
+                .thenReturn(List.of(
+                        aplicacao(
+                                "Produto X",
+                                "Ativo X",
+                                10,
+                                LocalDate.of(2026, 10, 5)
+                        )
+                ));
+
+        LoteDetalheResponse resposta = service.consultar(CODIGO);
+
+        assertThat(resposta.cancelado()).isTrue();
+
+        assertThat(resposta.motivoCancelamento())
+                .isEqualTo("Colheita registrada por engano");
+
+        assertThat(resposta.codigo()).isEqualTo(CODIGO);
+
+        assertThat(resposta.dataColheita())
+                .isEqualTo(DATA_COLHEITA);
+
+        assertThat(resposta.quantidade())
+                .isEqualByComparingTo("500.50");
+
+        assertThat(resposta.aplicacoes()).hasSize(1);
+
+        assertThat(resposta.aplicacoes().get(0).defensivo())
+                .isEqualTo("Produto X");
+    }
+
 }
