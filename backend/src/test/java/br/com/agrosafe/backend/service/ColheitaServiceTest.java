@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.com.agrosafe.backend.colheita.ColheitaService;
+import br.com.agrosafe.backend.lote.Lote;
+import br.com.agrosafe.backend.lote.LoteRepository;
 import br.com.agrosafe.backend.colheita.dto.ColheitaRequest;
 import br.com.agrosafe.backend.colheita.dto.ColheitaResponse;
 import br.com.agrosafe.backend.shared.exception.BusinessException;
@@ -28,6 +31,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -49,6 +53,9 @@ class ColheitaServiceTest {
     private UsuarioRepository usuarioRepository;
 
     @Mock
+    private LoteRepository loteRepository;
+
+    @Mock
     private Usuario usuario;
 
     private ColheitaService service;
@@ -60,10 +67,12 @@ class ColheitaServiceTest {
                 FUSO
         );
 
+        
         service = new ColheitaService(
                 colheitaRepository,
                 talhaoRepository,
                 usuarioRepository,
+                loteRepository,
                 clock
         );
     }
@@ -97,6 +106,9 @@ class ColheitaServiceTest {
     private void esperaSalvarEDevolver() {
         when(colheitaRepository.save(any(Colheita.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
+
+        when(loteRepository.save(any(Lote.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
@@ -117,6 +129,9 @@ class ColheitaServiceTest {
 
         verify(colheitaRepository, never())
                 .save(any(Colheita.class));
+
+        verify(loteRepository, never())
+                .save(any(Lote.class));
     }
 
     @Test
@@ -247,5 +262,60 @@ class ColheitaServiceTest {
 
         verify(colheitaRepository, never())
                 .save(any(Colheita.class));
+    }
+
+    @Test
+    void registrar_aceita_geraLoteComCodigoAssociadoAColheitaEAoTalhao() {
+
+        Talhao talhao = talhaoComLiberacao(null);
+        esperaSalvarEDevolver();
+
+        ColheitaResponse resposta =
+                service.registrar(request(1L), EMAIL);
+
+        ArgumentCaptor<Lote> captor = ArgumentCaptor.forClass(Lote.class);
+        verify(loteRepository).save(captor.capture());
+
+        Lote lote = captor.getValue();
+
+        assertThat(lote.getCodigo())
+                .matches("L-20261111-[0-9A-F]{8}");
+
+        assertThat(lote.getTalhao()).isSameAs(talhao);
+        assertThat(lote.getColheita().getDataColheita()).isEqualTo(HOJE);
+        assertThat(resposta.loteCodigo()).isEqualTo(lote.getCodigo());
+    }
+
+    @Test
+    void registrar_duasColheitas_geramLotesComCodigosDiferentes() {
+
+        talhaoComLiberacao(null);
+        esperaSalvarEDevolver();
+
+        service.registrar(request(1L), EMAIL);
+        service.registrar(request(1L), EMAIL);
+
+        ArgumentCaptor<Lote> captor = ArgumentCaptor.forClass(Lote.class);
+        verify(loteRepository, times(2)).save(captor.capture());
+
+        assertThat(captor.getAllValues())
+                .extracting(Lote::getCodigo)
+                .doesNotHaveDuplicates();
+    }
+
+    @Test
+    void registrar_falhaAoGerarLote_propagaOErroParaDesfazerATransacao() {
+
+        talhaoComLiberacao(null);
+
+        when(colheitaRepository.save(any(Colheita.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        when(loteRepository.save(any(Lote.class)))
+                .thenThrow(new IllegalStateException("falha ao gerar lote"));
+
+        assertThatThrownBy(() -> service.registrar(request(1L), EMAIL))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("falha ao gerar lote");
     }
 }

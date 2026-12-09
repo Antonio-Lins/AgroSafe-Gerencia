@@ -4,6 +4,8 @@ package br.com.agrosafe.backend.colheita;
 import br.com.agrosafe.backend.colheita.dto.CancelamentoColheitaResponse;
 import br.com.agrosafe.backend.colheita.dto.ColheitaRequest;
 import br.com.agrosafe.backend.colheita.dto.ColheitaResponse;
+import br.com.agrosafe.backend.lote.Lote;
+import br.com.agrosafe.backend.lote.LoteRepository;
 import br.com.agrosafe.backend.shared.exception.BusinessException;
 import br.com.agrosafe.backend.shared.exception.ResourceNotFoundException;
 import br.com.agrosafe.backend.talhao.EstadoTalhao;
@@ -17,6 +19,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -31,20 +34,27 @@ public class ColheitaService {
     private final ColheitaRepository colheitaRepository;
     private final TalhaoRepository talhaoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final LoteRepository loteRepository;
     private final Clock clock;
 
     public ColheitaService(
             ColheitaRepository colheitaRepository,
             TalhaoRepository talhaoRepository,
             UsuarioRepository usuarioRepository,
+            LoteRepository loteRepository,
             Clock clock) {
 
         this.colheitaRepository = colheitaRepository;
         this.talhaoRepository = talhaoRepository;
         this.usuarioRepository = usuarioRepository;
+        this.loteRepository = loteRepository;
         this.clock = clock;
     }
 
+    /**
+     * Registra a colheita e, na mesma transação, gera o lote (US-33).
+     * Se qualquer passo falhar, nem a colheita nem o lote são gravados.
+     */
     @Transactional
     public ColheitaResponse registrar(
             ColheitaRequest request,
@@ -101,7 +111,31 @@ public class ColheitaService {
 
         Colheita salva = colheitaRepository.save(colheita);
 
-        return ColheitaResponse.de(salva);
+        // 6. US-33: gerar o lote da colheita (mesma transação)
+        Lote lote = loteRepository.save(
+                new Lote(gerarCodigoLote(salva.getDataColheita()), salva, talhao)
+        );
+
+        return ColheitaResponse.de(salva, lote);
+    }
+
+    /**
+     * US-33: código único do lote, no formato L-AAAAMMDD-XXXXXXXX
+     * (data da colheita + 8 caracteres aleatórios). Repete a geração se o
+     * código já existir; a constraint UNIQUE do banco é a garantia final.
+     */
+    private String gerarCodigoLote(LocalDate dataColheita) {
+        String codigo;
+        do {
+            codigo = "L-"
+                    + dataColheita.format(DateTimeFormatter.BASIC_ISO_DATE)
+                    + "-"
+                    + UUID.randomUUID().toString()
+                            .substring(0, 8)
+                            .toUpperCase();
+        } while (loteRepository.existsByCodigo(codigo));
+
+        return codigo;
     }
 
     /**
