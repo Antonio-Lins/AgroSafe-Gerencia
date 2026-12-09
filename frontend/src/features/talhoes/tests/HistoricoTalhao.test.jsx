@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { listarDefensivos } from '../../defensivos/services/defensivoService.js';
 
 import HistoricoTalhao from '../pages/HistoricoTalhao.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
@@ -24,6 +25,10 @@ vi.mock('../../aplicacoes/services/aplicacaoService.js', () => ({
 
 vi.mock('../../colheitas/services/colheitaService.js', () => ({
     cancelarColheita: vi.fn(),
+}));
+
+vi.mock('../../defensivos/services/defensivoService.js', () => ({
+    listarDefensivos: vi.fn(),
 }));
 
 const talhaoA1 = { id: 1, codigo: 'A1', cultura: 'Soja', hectares: 12.5, estado: 'LIVRE', dataLiberacao: null };
@@ -77,6 +82,11 @@ const historicoMock = [
     },
 ];
 
+const defensivosMock = [
+    { id: 7, nomeComercial: 'Produto A', principioAtivo: 'Glifosato', diasCarencia: 15 },
+    { id: 8, nomeComercial: 'Produto B', principioAtivo: 'Atrazina', diasCarencia: 10 },
+];
+
 function usarPerfil(perfil) {
     useAuth.mockReturnValue({
         usuario: { nome: 'Fulano', perfil },
@@ -118,6 +128,8 @@ describe('HistoricoTalhao - US-23 e US-25', () => {
         buscarTalhao.mockResolvedValue({ ok: true, dados: talhaoA1 });
         consultarHistorico.mockResolvedValue({ ok: true, dados: historicoMock });
     });
+
+    listarDefensivos.mockResolvedValue({ ok: true, dados: defensivosMock });
 
     describe('Cenário 1 — ver o histórico do talhão', () => {
         it('consulta o histórico do talhão da rota e mostra o código no título', async () => {
