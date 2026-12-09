@@ -1,0 +1,585 @@
+import {
+    Given,
+    When,
+    Then,
+} from '@badeball/cypress-cucumber-preprocessor';
+
+import {
+    criarTalhaoLotes,
+    registrarColheitaLote,
+    prepararTresLotes,
+    dataRelativa,
+    formatarDataLote,
+} from '../helpers/lotes.js';
+
+function autenticarPerfilLotes(perfil) {
+    cy.request({
+        method: 'POST',
+        url: '/api/auth/logout',
+        failOnStatusCode: false,
+    });
+
+    cy.clearCookies();
+    cy.clearLocalStorage();
+
+    cy.visit('/login');
+
+    cy.get('.demo')
+        .contains('button', perfil)
+        .click();
+
+    cy.intercept(
+        'POST',
+        '/api/auth/login',
+    ).as('loginLotes');
+
+    cy.contains('button', /^Entrar$/)
+        .click();
+
+    cy.wait('@loginLotes')
+        .its('response.statusCode')
+        .should('eq', 200);
+
+    cy.location('pathname')
+        .should('eq', '/');
+
+    cy.get('.app-usuario-perfil')
+        .should('have.text', perfil);
+}
+
+function tabelaLotes() {
+    return cy.get(
+        'table[aria-label="Lotes do talhão"]',
+    );
+}
+
+function localizarLote(codigo) {
+    return tabelaLotes()
+        .contains('tbody tr', codigo);
+}
+
+function verificarLote(lote) {
+    localizarLote(lote.codigo)
+        .should('be.visible')
+        .within(() => {
+
+            cy.get('td[data-label="Código do lote"]')
+                .should(
+                    'have.text',
+                    lote.codigo,
+                );
+
+            cy.get('td[data-label="Data da colheita"]')
+                .should(
+                    'have.text',
+                    formatarDataLote(
+                        lote.dataColheita,
+                    ),
+                );
+
+            cy.get('td[data-label="Quantidade"]')
+                .should(
+                    'have.text',
+                    Number(lote.quantidade)
+                        .toLocaleString('pt-BR', {
+                            maximumFractionDigits: 2,
+                        }),
+                );
+
+            cy.get('td[data-label="Situação"]')
+                .should(
+                    'contain.text',
+                    lote.cancelado
+                        ? 'Cancelado'
+                        : 'Ativo',
+                );
+        });
+}
+
+// Contexto de autenticação.
+
+Given(
+    'que existe um Gestor autenticado para os testes de lotes',
+    () => {
+        autenticarPerfilLotes('Gestor');
+    },
+);
+
+Given(
+    'alterno para o perfil Operador nos testes de lotes',
+    () => {
+        autenticarPerfilLotes('Operador');
+    },
+);
+
+// Preparação dos dados.
+
+Given(
+    'que existe um talhão com três lotes de colheitas',
+    () => {
+        criarTalhaoLotes().then((talhao) => {
+
+            cy.wrap(talhao)
+                .as('talhaoLotes', {
+                    type: 'static',
+                });
+
+            prepararTresLotes(talhao.id)
+                .then((lotes) => {
+
+                    cy.wrap(lotes)
+                        .as('lotesTeste', {
+                            type: 'static',
+                        });
+                });
+        });
+    },
+);
+
+Given(
+    'existe um lote pertencente a outro talhão',
+    () => {
+        criarTalhaoLotes().then((talhao) => {
+
+            registrarColheitaLote(
+                talhao.id,
+                dataRelativa(-3),
+                400,
+            ).then((lote) => {
+
+                cy.wrap(lote)
+                    .as('loteOutroTalhao', {
+                        type: 'static',
+                    });
+            });
+        });
+    },
+);
+
+Given(
+    'que existe um talhão sem lotes',
+    () => {
+        criarTalhaoLotes().then((talhao) => {
+
+            cy.wrap(talhao)
+                .as('talhaoLotes', {
+                    type: 'static',
+                });
+        });
+    },
+);
+
+// Navegação.
+
+When(
+    'acesso a listagem de lotes do talhão de teste',
+    () => {
+        cy.get('@talhaoLotes').then((talhao) => {
+
+            cy.intercept({
+                method: 'GET',
+                pathname: '/talhoes',
+            }).as('carregarTalhoesLotes');
+
+            cy.get('#app-menu')
+                .contains('a', /^Talhões$/)
+                .click();
+
+            cy.wait('@carregarTalhoesLotes')
+                .its('response.statusCode')
+                .should('eq', 200);
+
+            cy.intercept({
+                method: 'GET',
+                pathname: `/talhoes/${talhao.id}`,
+            }).as('carregarTalhaoLotes');
+
+            cy.intercept({
+                method: 'GET',
+                pathname: '/lotes',
+            }).as('carregarLotes');
+
+            cy.get(
+                `a[aria-label="Ver lotes do talhão ${talhao.codigo}"]`,
+            )
+                .should('be.visible')
+                .click();
+
+            cy.wait('@carregarTalhaoLotes')
+                .its('response.statusCode')
+                .should('eq', 200);
+
+            cy.wait('@carregarLotes')
+                .its('response.statusCode')
+                .should('eq', 200);
+
+            cy.location('pathname')
+                .should(
+                    'eq',
+                    `/rastreabilidade/talhao/${talhao.id}`,
+                );
+
+            cy.contains(
+                'h1',
+                `Lotes do talhão ${talhao.codigo}`,
+            ).should('be.visible');
+        });
+    },
+);
+
+// Filtros.
+
+When(
+    'filtro os lotes pelas datas dos dois registros mais recentes',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            const recente = lotes[0];
+            const intermediario = lotes[1];
+
+            cy.intercept({
+                method: 'GET',
+                pathname: '/lotes',
+                query: {
+                    dataInicial: intermediario.dataColheita,
+                    dataFinal: recente.dataColheita,
+                },
+            }).as('filtrarLotes');
+
+            cy.get('#lote-data-inicial')
+                .clear()
+                .type(intermediario.dataColheita);
+
+            cy.get('#lote-data-final')
+                .clear()
+                .type(recente.dataColheita);
+
+            cy.contains(
+                'button',
+                /^Aplicar filtros$/,
+            ).click();
+
+            cy.wait('@filtrarLotes')
+                .then(({ request, response }) => {
+
+                    expect(response.statusCode)
+                        .to.equal(200);
+
+                    expect(request.query.dataInicial)
+                        .to.equal(
+                        intermediario.dataColheita,
+                    );
+
+                    expect(request.query.dataFinal)
+                        .to.equal(
+                        recente.dataColheita,
+                    );
+
+                    expect(response.body)
+                        .to.have.length(2);
+
+                    expect(
+                        response.body.map(
+                            (lote) => lote.codigo,
+                        ),
+                    ).to.deep.equal([
+                        recente.codigo,
+                        intermediario.codigo,
+                    ]);
+                });
+        });
+    },
+);
+
+When(
+    'limpo os filtros de lotes',
+    () => {
+
+        cy.get('@talhaoLotes').then((talhao) => {
+
+            cy.intercept(
+                {
+                    method: 'GET',
+                    pathname: '/lotes',
+                },
+                (req) => {
+
+                    const params = new URL(
+                        req.url,
+                    ).searchParams;
+
+                    if (
+                        params.get('talhaoId') ===
+                        String(talhao.id) &&
+                        !params.has('dataInicial') &&
+                        !params.has('dataFinal')
+                    ) {
+                        req.alias = 'limparFiltrosLotes';
+                    }
+                },
+            );
+
+            cy.contains(
+                'button',
+                /^Limpar filtros$/,
+            ).click();
+
+            cy.wait('@limparFiltrosLotes')
+                .then(({ request, response }) => {
+
+                    expect(response.statusCode)
+                        .to.equal(200);
+
+                    expect(request.query)
+                        .not.to.have.property(
+                        'dataInicial',
+                    );
+
+                    expect(request.query)
+                        .not.to.have.property(
+                        'dataFinal',
+                    );
+
+                    expect(response.body)
+                        .to.have.length(3);
+                });
+
+            cy.get('#lote-data-inicial')
+                .should('have.value', '');
+
+            cy.get('#lote-data-final')
+                .should('have.value', '');
+        });
+    },
+);
+
+When(
+    'informo um período inválido para os lotes',
+    () => {
+
+        tabelaLotes()
+            .find('tbody tr')
+            .should('have.length', 3);
+
+        cy.get('#lote-data-inicial')
+            .clear()
+            .type(dataRelativa(-1));
+
+        cy.get('#lote-data-final')
+            .clear()
+            .type(dataRelativa(-10));
+
+        cy.get('@carregarLotes.all')
+            .then((requisicoes) => {
+
+                cy.wrap(requisicoes.length)
+                    .as(
+                        'quantidadeRequisicoesAntes',
+                        { type: 'static' },
+                    );
+            });
+
+        cy.contains(
+            'button',
+            /^Aplicar filtros$/,
+        ).click();
+    },
+);
+
+// Verificações da listagem.
+
+Then(
+    'os três lotes devem aparecer com seus dados e situação',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            tabelaLotes()
+                .find('tbody tr')
+                .should('have.length', 3);
+
+            lotes.forEach(verificarLote);
+
+            tabelaLotes()
+                .find('tbody tr')
+                .first()
+                .should(
+                    'contain.text',
+                    lotes[0].codigo,
+                );
+        });
+    },
+);
+
+Then(
+    'o lote do outro talhão não deve aparecer',
+    () => {
+        cy.get('@loteOutroTalhao').then((lote) => {
+
+            tabelaLotes()
+                .should(
+                    'not.contain.text',
+                    lote.codigo,
+                );
+        });
+    },
+);
+
+Then(
+    'somente os dois lotes mais recentes devem aparecer',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            tabelaLotes()
+                .find('tbody tr')
+                .should('have.length', 2);
+
+            verificarLote(lotes[0]);
+            verificarLote(lotes[1]);
+
+            tabelaLotes()
+                .should(
+                    'not.contain.text',
+                    lotes[2].codigo,
+                );
+        });
+    },
+);
+
+Then(
+    'devo ser informado de que o talhão não possui lotes',
+    () => {
+        cy.contains(
+            'Não há lotes registrados neste talhão.',
+        ).should('be.visible');
+
+        cy.get(
+            'table[aria-label="Lotes do talhão"]',
+        ).should('not.exist');
+    },
+);
+
+Then(
+    'o sistema deve informar que o período de lotes é inválido',
+    () => {
+
+        cy.get('#lote-erro-periodo')
+            .should('be.visible')
+            .and(
+                'contain.text',
+                'Período inválido',
+            );
+
+        cy.get('#lote-data-inicial')
+            .should(
+                'have.attr',
+                'aria-invalid',
+                'true',
+            );
+
+        cy.get('#lote-data-final')
+            .should(
+                'have.attr',
+                'aria-invalid',
+                'true',
+            );
+
+        // O período inválido não deve gerar
+        // uma nova requisição de listagem.
+        cy.get('@quantidadeRequisicoesAntes')
+            .then((quantidadeAntes) => {
+
+                cy.get('@carregarLotes.all')
+                    .should(
+                        'have.length',
+                        quantidadeAntes,
+                    );
+            });
+    },
+);
+
+// Consulta detalhada.
+
+When(
+    'acesso os detalhes do lote mais recente',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            const lote = lotes[0];
+
+            cy.intercept({
+                method: 'GET',
+                pathname: `/lotes/${lote.codigo}`,
+            }).as('carregarDetalheLote');
+
+            localizarLote(lote.codigo)
+                .contains('a', 'Ver detalhes')
+                .click();
+
+            cy.wait('@carregarDetalheLote')
+                .its('response.statusCode')
+                .should('eq', 200);
+
+            cy.location('pathname')
+                .should(
+                    'eq',
+                    `/rastreabilidade/lote/${lote.codigo}`,
+                );
+
+            cy.wrap(lote)
+                .as('loteSelecionado', {
+                    type: 'static',
+                });
+        });
+    },
+);
+
+Then(
+    'devo visualizar os dados de rastreabilidade do lote',
+    () => {
+        cy.get('@loteSelecionado').then((lote) => {
+
+            cy.contains(
+                'h1',
+                'Rastreabilidade do lote',
+            ).should('be.visible');
+
+            cy.get('.lote-resumo')
+                .should('be.visible')
+                .within(() => {
+
+                    cy.contains(lote.codigo)
+                        .should('be.visible');
+
+                    cy.contains(
+                        formatarDataLote(
+                            lote.dataColheita,
+                        ),
+                    ).should('be.visible');
+
+                    cy.contains(
+                        String(lote.quantidade),
+                    ).should('be.visible');
+
+                    cy.get('.estado-lote')
+                        .should(
+                            'contain.text',
+                            'Ativo',
+                        );
+                });
+
+            cy.contains(
+                'h2',
+                'Aplicações anteriores à colheita',
+            ).should('be.visible');
+
+            cy.contains(
+                'Não há aplicações anteriores a esta colheita.',
+            ).should('be.visible');
+
+            cy.contains(
+                'button',
+                /Exportar relatório/i,
+            ).should('not.exist');
+        });
+    },
+);
