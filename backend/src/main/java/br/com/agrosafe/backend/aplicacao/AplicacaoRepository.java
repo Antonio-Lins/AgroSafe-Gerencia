@@ -36,4 +36,19 @@ public interface AplicacaoRepository extends JpaRepository<Aplicacao, Long>{
             ORDER BY a.dataAplicacao DESC, a.id DESC
             """)
     List<Aplicacao> buscarHistoricoPorTalhao(@Param("talhaoId") Long talhaoId);
+
+    // US-34: aplicações do talhão com data até a data da colheita (inclusive),
+    // canceladas ou não, da mais antiga para a mais recente.
+    @Query("""
+            SELECT a
+            FROM Aplicacao a
+            JOIN FETCH a.defensivo
+            WHERE a.talhao.id = :talhaoId
+              AND a.dataAplicacao <= :dataColheita
+            ORDER BY a.dataAplicacao ASC, a.id ASC
+            """)
+    List<Aplicacao> buscarAteDataColheita(
+            @Param("talhaoId") Long talhaoId,
+            @Param("dataColheita") LocalDate dataColheita
+    );
 }
