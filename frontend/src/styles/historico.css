@@ -84,3 +84,42 @@ textarea.bad {
 .detalhes-motivo {
     white-space: pre-wrap;
 }
+
+/* US-24: barra de filtros do histórico */
+.hist-filtros {
+    padding: 1rem 1.2rem 1.2rem;
+    margin-bottom: 1rem;
+}
+.hist-filtros-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0 1rem;
+}
+.hist-filtro label {
+    margin-top: 0;
+}
+.hist-filtro select {
+    width: 100%;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+}
+.hist-filtro select:focus {
+    border-color: var(--green);
+}
+.hist-filtro select:disabled {
+    background: var(--bg);
+    color: var(--muted);
+    cursor: not-allowed;
+}
+.hist-filtro input[aria-invalid='true'] {
+    border-color: var(--red);
+}
+.hist-filtros-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
+}

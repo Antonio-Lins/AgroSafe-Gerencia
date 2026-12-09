@@ -7,6 +7,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+
+import br.com.agrosafe.backend.shared.exception.BusinessException;
+import org.springframework.http.HttpStatus;
 import br.com.agrosafe.backend.aplicacao.Aplicacao;
 import br.com.agrosafe.backend.aplicacao.AplicacaoRepository;
 import br.com.agrosafe.backend.colheita.Colheita;
@@ -328,6 +331,236 @@ class HistoricoTalhaoServiceTest {
         verify(colheitaRepository, never()).findByTalhaoId(99L);
     }
 
+    // ------------------------------------------------------------------
+    // US-24: filtros do histórico
+    // ------------------------------------------------------------------
+
+    @Test
+    @DisplayName("US-24 Cenário 1: filtra por período, inclusive nas datas limite, mantendo a ordem e a auditoria")
+    void filtraPorPeriodoInclusivo() {
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(
+                aplicacao(1L, LocalDate.of(2026, 9, 30)),
+                aplicacao(2L, LocalDate.of(2026, 10, 1)),
+                aplicacao(3L, LocalDate.of(2026, 10, 10))));
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of(
+                colheita(10L, LocalDate.of(2026, 10, 15), "100"),
+                colheita(11L, LocalDate.of(2026, 10, 16), "200")));
+
+        List<HistoricoItemResponse> historico = service.consultar(
+                TALHAO_ID, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 15), null, null);
+
+        assertThat(historico)
+                .extracting(HistoricoItemResponse::tipo, HistoricoItemResponse::id)
+                .containsExactly(
+                        tuple(TipoHistorico.COLHEITA, 10L),
+                        tuple(TipoHistorico.APLICACAO, 3L),
+                        tuple(TipoHistorico.APLICACAO, 2L));
+        // A auditoria da US-25 continua vindo nos itens filtrados.
+        assertThat(historico).allSatisfy(item -> assertThat(item.autorRegistro()).isEqualTo("Gestor"));
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 1: só data inicial filtra os registros dessa data em diante")
+    void filtraSomenteComDataInicial() {
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(
+                aplicacao(1L, LocalDate.of(2026, 9, 30)),
+                aplicacao(2L, LocalDate.of(2026, 10, 1))));
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of());
+
+        List<HistoricoItemResponse> historico = service.consultar(
+                TALHAO_ID, LocalDate.of(2026, 10, 1), null, null, null);
+
+        assertThat(historico).extracting(HistoricoItemResponse::id).containsExactly(2L);
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 1: só data final filtra os registros até essa data")
+    void filtraSomenteComDataFinal() {
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(
+                aplicacao(1L, LocalDate.of(2026, 9, 30)),
+                aplicacao(2L, LocalDate.of(2026, 10, 1))));
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of());
+
+        List<HistoricoItemResponse> historico = service.consultar(
+                TALHAO_ID, null, LocalDate.of(2026, 9, 30), null, null);
+
+        assertThat(historico).extracting(HistoricoItemResponse::id).containsExactly(1L);
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 1: data inicial igual à final devolve os registros daquele dia")
+    void periodoDeUmUnicoDia() {
+        LocalDate dia = LocalDate.of(2026, 10, 10);
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(
+                aplicacao(1L, dia.minusDays(1)),
+                aplicacao(2L, dia)));
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of(
+                colheita(10L, dia, "100"),
+                colheita(11L, dia.plusDays(1), "200")));
+
+        List<HistoricoItemResponse> historico = service.consultar(TALHAO_ID, dia, dia, null, null);
+
+        assertThat(historico)
+                .extracting(HistoricoItemResponse::tipo, HistoricoItemResponse::id)
+                .containsExactly(tuple(TipoHistorico.COLHEITA, 10L), tuple(TipoHistorico.APLICACAO, 2L));
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 2: tipo APLICACAO devolve só aplicações e nem consulta colheitas")
+    void filtraPorTipoAplicacao() {
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(
+                aplicacao(1L, LocalDate.of(2026, 10, 1)),
+                aplicacao(2L, LocalDate.of(2026, 10, 10))));
+
+        List<HistoricoItemResponse> historico = service.consultar(
+                TALHAO_ID, null, null, TipoHistorico.APLICACAO, null);
+
+        assertThat(historico)
+                .extracting(HistoricoItemResponse::tipo, HistoricoItemResponse::id)
+                .containsExactly(tuple(TipoHistorico.APLICACAO, 2L), tuple(TipoHistorico.APLICACAO, 1L));
+        verify(colheitaRepository, never()).findByTalhaoId(TALHAO_ID);
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 2: tipo COLHEITA devolve só colheitas e nem consulta aplicações")
+    void filtraPorTipoColheita() {
+        stubTalhaoExiste();
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID)).thenReturn(List.of(
+                colheita(10L, LocalDate.of(2026, 10, 20), "500.50"),
+                colheita(11L, LocalDate.of(2026, 10, 25), "300")));
+
+        List<HistoricoItemResponse> historico = service.consultar(
+                TALHAO_ID, null, null, TipoHistorico.COLHEITA, null);
+
+        assertThat(historico)
+                .extracting(HistoricoItemResponse::tipo, HistoricoItemResponse::id)
+                .containsExactly(tuple(TipoHistorico.COLHEITA, 11L), tuple(TipoHistorico.COLHEITA, 10L));
+        verify(aplicacaoRepository, never()).buscarHistoricoPorTalhao(TALHAO_ID);
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 3: filtro por defensivo devolve só as aplicações dele e exclui as colheitas")
+    void filtraPorDefensivo() {
+        Defensivo outro = defensivo(8L, "Produto B");
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(
+                aplicacao(1L, LocalDate.of(2026, 10, 1)),
+                aplicacao(2L, LocalDate.of(2026, 10, 5), outro),
+                aplicacao(3L, LocalDate.of(2026, 10, 10))));
+
+        List<HistoricoItemResponse> historico = service.consultar(TALHAO_ID, null, null, null, 7L);
+
+        assertThat(historico)
+                .extracting(HistoricoItemResponse::id, HistoricoItemResponse::defensivoId)
+                .containsExactly(tuple(3L, 7L), tuple(1L, 7L));
+        verify(colheitaRepository, never()).findByTalhaoId(TALHAO_ID);
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 3: tipo COLHEITA combinado com defensivo devolve lista vazia, sem erro")
+    void colheitaComDefensivoDevolveVazio() {
+        stubTalhaoExiste();
+
+        List<HistoricoItemResponse> historico = service.consultar(
+                TALHAO_ID, null, null, TipoHistorico.COLHEITA, 7L);
+
+        assertThat(historico).isEmpty();
+        verify(aplicacaoRepository, never()).buscarHistoricoPorTalhao(TALHAO_ID);
+        verify(colheitaRepository, never()).findByTalhaoId(TALHAO_ID);
+    }
+
+    @Test
+    @DisplayName("US-24: combina período, tipo e defensivo ao mesmo tempo")
+    void combinaTodosOsFiltros() {
+        Defensivo outro = defensivo(8L, "Produto B");
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID)).thenReturn(List.of(
+                aplicacao(1L, LocalDate.of(2026, 9, 20)),                // fora do período
+                aplicacao(2L, LocalDate.of(2026, 10, 5), outro),         // outro defensivo
+                aplicacao(3L, LocalDate.of(2026, 10, 10)),               // atende
+                aplicacao(4L, LocalDate.of(2026, 11, 10))));             // fora do período
+
+        List<HistoricoItemResponse> historico = service.consultar(
+                TALHAO_ID, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31),
+                TipoHistorico.APLICACAO, 7L);
+
+        assertThat(historico).extracting(HistoricoItemResponse::id).containsExactly(3L);
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 4: nenhum registro atende ao filtro, devolve lista vazia")
+    void semResultadosDevolveListaVazia() {
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID))
+                .thenReturn(List.of(aplicacao(1L, LocalDate.of(2026, 10, 1))));
+        when(colheitaRepository.findByTalhaoId(TALHAO_ID))
+                .thenReturn(List.of(colheita(10L, LocalDate.of(2026, 10, 20), "100")));
+
+        List<HistoricoItemResponse> historico = service.consultar(
+                TALHAO_ID, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), null, null);
+
+        assertThat(historico).isEmpty();
+    }
+
+    @Test
+    @DisplayName("US-24: defensivo sem aplicações naquele talhão devolve lista vazia")
+    void defensivoSemAplicacoesDevolveVazio() {
+        stubTalhaoExiste();
+        when(aplicacaoRepository.buscarHistoricoPorTalhao(TALHAO_ID))
+                .thenReturn(List.of(aplicacao(1L, LocalDate.of(2026, 10, 1))));
+
+        assertThat(service.consultar(TALHAO_ID, null, null, null, 999L)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("US-24 Cenário 5: data inicial posterior à final lança BusinessException 400 e não consulta nada")
+    void periodoInvalidoLancaBusinessException400() {
+        assertThatThrownBy(() -> service.consultar(
+                TALHAO_ID, LocalDate.of(2026, 10, 31), LocalDate.of(2026, 10, 1), null, null))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(ex.getMessage()).contains("Período inválido");
+                });
+
+        verify(talhaoRepository, never()).existsById(TALHAO_ID);
+        verify(aplicacaoRepository, never()).buscarHistoricoPorTalhao(TALHAO_ID);
+        verify(colheitaRepository, never()).findByTalhaoId(TALHAO_ID);
+    }
+
+    @Test
+    @DisplayName("US-24: talhão inexistente continua lançando ResourceNotFoundException mesmo com filtros")
+    void talhaoInexistenteComFiltros() {
+        when(talhaoRepository.existsById(TALHAO_ID)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.consultar(
+                TALHAO_ID, LocalDate.of(2026, 10, 1), null, TipoHistorico.APLICACAO, 7L))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(aplicacaoRepository, never()).buscarHistoricoPorTalhao(TALHAO_ID);
+        verify(colheitaRepository, never()).findByTalhaoId(TALHAO_ID);
+    }
+
+    private void stubTalhaoExiste() {
+        when(talhaoRepository.existsById(TALHAO_ID)).thenReturn(true);
+    }
+
+    private Defensivo defensivo(Long id, String nome) {
+        Defensivo outro = new Defensivo(nome, "Atrazina", 10);
+        ReflectionTestUtils.setField(outro, "id", id);
+        return outro;
+    }
+
+    private Aplicacao aplicacao(Long id, LocalDate dataAplicacao, Defensivo produto) {
+        Aplicacao aplicacao = new Aplicacao(talhao, produto, gestor, dataAplicacao,
+                produto.calcularDataLiberacao(dataAplicacao));
+        ReflectionTestUtils.setField(aplicacao, "id", id);
+        return aplicacao;
+    }
 
     /** Defensivo com 15 dias de carência: a liberação é 15 dias depois da aplicação. */
     private Aplicacao aplicacao(Long id, LocalDate dataAplicacao) {

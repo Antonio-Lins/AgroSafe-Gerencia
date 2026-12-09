@@ -8,6 +8,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 
 import br.com.agrosafe.backend.aplicacao.Aplicacao;
 import br.com.agrosafe.backend.aplicacao.AplicacaoRepository;
@@ -451,6 +454,266 @@ class HistoricoTalhaoIntegracaoTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].autorRegistro").value(usuarioGestor().getNome()))
                 .andExpect(jsonPath("$[0].dataHoraRegistro").doesNotExist());
+    }
+
+    // ------------------------------------------------------------------
+    // US-24: filtros do histórico
+    // ------------------------------------------------------------------
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-01: filtra por período, inclusive nas datas limite")
+    void filtraPorPeriodoInclusivo() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 9, 30));
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 1));
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 10));
+        salvarColheita(talhao, LocalDate.of(2026, 10, 15), "500.50");
+        salvarColheita(talhao, LocalDate.of(2026, 10, 16), "300");
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId())
+                        .param("dataInicio", "2026-10-01")
+                        .param("dataFim", "2026-10-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-15"))
+                .andExpect(jsonPath("$[1].dataReferencia").value("2026-10-10"))
+                .andExpect(jsonPath("$[2].dataReferencia").value("2026-10-01"));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-02: só data inicial ou só data final também filtram")
+    void filtraComApenasUmaDasDatas() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 9, 30));
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 10));
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId())
+                        .param("dataInicio", "2026-10-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-10"));
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId())
+                        .param("dataFim", "2026-09-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].dataReferencia").value("2026-09-30"));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-03: tipo APLICACAO devolve só aplicações")
+    void filtraPorTipoAplicacao() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 1));
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 10));
+        salvarColheita(talhao, LocalDate.of(2026, 10, 20), "500.50");
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()).param("tipo", "APLICACAO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].tipo", everyItem(is("APLICACAO"))));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-04: tipo COLHEITA devolve só colheitas")
+    void filtraPorTipoColheita() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 1));
+        salvarColheita(talhao, LocalDate.of(2026, 10, 20), "500.50");
+        salvarColheita(talhao, LocalDate.of(2026, 10, 25), "300");
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()).param("tipo", "COLHEITA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].tipo", everyItem(is("COLHEITA"))))
+                .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-25"));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-05: defensivoId devolve só as aplicações desse defensivo (sem colheitas)")
+    void filtraPorDefensivo() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo produtoA = salvarDefensivo("Produto A", 15);
+        Defensivo produtoB = salvarDefensivo("Produto B", 10);
+        salvarAplicacao(talhao, produtoA, LocalDate.of(2026, 10, 1));
+        salvarAplicacao(talhao, produtoB, LocalDate.of(2026, 10, 5));
+        salvarAplicacao(talhao, produtoA, LocalDate.of(2026, 10, 10));
+        salvarColheita(talhao, LocalDate.of(2026, 10, 20), "500.50");
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId())
+                        .param("defensivoId", String.valueOf(produtoA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].tipo", everyItem(is("APLICACAO"))))
+                .andExpect(jsonPath("$[*].defensivoNome", everyItem(is("Produto A"))))
+                .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-10"))
+                .andExpect(jsonPath("$[1].dataReferencia").value("2026-10-01"));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-06: tipo COLHEITA combinado com defensivoId devolve 200 e lista vazia")
+    void colheitaComDefensivoDevolveListaVazia() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 1));
+        salvarColheita(talhao, LocalDate.of(2026, 10, 20), "500.50");
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId())
+                        .param("tipo", "COLHEITA")
+                        .param("defensivoId", String.valueOf(defensivo.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-07: combina período, tipo e defensivo")
+    void combinaPeriodoTipoEDefensivo() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo produtoA = salvarDefensivo("Produto A", 15);
+        Defensivo produtoB = salvarDefensivo("Produto B", 10);
+        salvarAplicacao(talhao, produtoA, LocalDate.of(2026, 9, 20));   // fora do período
+        salvarAplicacao(talhao, produtoB, LocalDate.of(2026, 10, 5));   // outro defensivo
+        salvarAplicacao(talhao, produtoA, LocalDate.of(2026, 10, 10));  // atende
+        salvarColheita(talhao, LocalDate.of(2026, 10, 12), "500.50");   // outro tipo
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId())
+                        .param("dataInicio", "2026-10-01")
+                        .param("dataFim", "2026-10-31")
+                        .param("tipo", "APLICACAO")
+                        .param("defensivoId", String.valueOf(produtoA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-10"))
+                .andExpect(jsonPath("$[0].defensivoNome").value("Produto A"));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-08: filtro sem resultados devolve 200 e lista vazia")
+    void filtroSemResultadosDevolveListaVazia() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 1));
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId())
+                        .param("dataInicio", "2027-01-01")
+                        .param("dataFim", "2027-01-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-09: data inicial posterior à final devolve 400 com a mensagem de período inválido")
+    void periodoInvalidoDevolve400() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 10));
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId())
+                        .param("dataInicio", "2026-10-31")
+                        .param("dataFim", "2026-10-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("Período inválido")));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-10: sem parâmetros o histórico continua completo, com a auditoria da US-25")
+    void semFiltrosMantemHistoricoCompletoComAuditoria() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 10));
+        salvarColheita(talhao, LocalDate.of(2026, 10, 20), "500.50");
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].tipo").value("COLHEITA"))
+                .andExpect(jsonPath("$[1].tipo").value("APLICACAO"))
+                .andExpect(jsonPath("$[*].autorRegistro", everyItem(is("Gestor AgroSafe"))));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-11: o filtro continua devolvendo registros cancelados com os dados de cancelamento")
+    void filtroMantemRegistrosCancelados() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        Aplicacao aplicacao = salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 10));
+        aplicacao.cancelar("Lançada no talhão errado", usuarioGestor(), LocalDateTime.of(2026, 10, 11, 9, 0));
+        aplicacaoRepository.saveAndFlush(aplicacao);
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()).param("tipo", "APLICACAO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].cancelado").value(true))
+                .andExpect(jsonPath("$[0].motivoCancelamento").value("Lançada no talhão errado"));
+    }
+
+    @Test
+    @WithMockUser(roles = "OPERADOR")
+    @DisplayName("CT-24-12: Operador também consegue filtrar o histórico")
+    void operadorFiltraHistorico() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(talhao, defensivo, LocalDate.of(2026, 10, 10));
+        salvarColheita(talhao, LocalDate.of(2026, 10, 20), "500.50");
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()).param("tipo", "COLHEITA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].tipo").value("COLHEITA"));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-13: o filtro não mistura registros de outro talhão")
+    void filtroNaoMisturaOutroTalhao() throws Exception {
+        Talhao a1 = salvarTalhao("A1");
+        Talhao b2 = salvarTalhao("B2");
+        Defensivo defensivo = salvarDefensivo("Produto A", 15);
+        salvarAplicacao(a1, defensivo, LocalDate.of(2026, 10, 10));
+        salvarAplicacao(b2, defensivo, LocalDate.of(2026, 10, 11));
+
+        mockMvc.perform(get("/talhoes/{id}/historico", a1.getId())
+                        .param("defensivoId", String.valueOf(defensivo.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].dataReferencia").value("2026-10-10"));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-14: talhão inexistente com filtros continua devolvendo 404")
+    void talhaoInexistenteComFiltrosDevolve404() throws Exception {
+        mockMvc.perform(get("/talhoes/{id}/historico", 999999L).param("tipo", "APLICACAO"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Talhão não encontrado."));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-24-15: tipo desconhecido ou data mal formatada devolve 400")
+    void parametrosInvalidosDevolvem400() throws Exception {
+        Talhao talhao = salvarTalhao("A1");
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()).param("tipo", "PLANTIO"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/talhoes/{id}/historico", talhao.getId()).param("dataInicio", "01/10/2026"))
+                .andExpect(status().isBadRequest());
     }
 
     private Talhao salvarTalhao(String codigo) {

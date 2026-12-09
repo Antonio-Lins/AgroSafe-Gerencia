@@ -41,6 +41,14 @@ export function buscarTalhao(id) {
   return chamar(`/talhoes/${id}`);
 }
 
-export function consultarHistorico(id) {
-  return chamar(`/talhoes/${id}/historico`);
+export function consultarHistorico(id, filtros = {}) {
+  const { dataInicio, dataFim, tipo, defensivoId } = filtros ?? {};
+  const params = new URLSearchParams();
+  if (dataInicio) params.set('dataInicio', dataInicio);
+  if (dataFim) params.set('dataFim', dataFim);
+  if (tipo) params.set('tipo', tipo);
+  if (defensivoId) params.set('defensivoId', String(defensivoId));
+
+  const query = params.toString();
+  return chamar(`/talhoes/${id}/historico${query ? `?${query}` : ''}`);
 }
