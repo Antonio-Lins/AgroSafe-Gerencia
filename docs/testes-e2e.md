@@ -143,3 +143,67 @@ A suíte inicial possui 45 execuções automatizadas, incluindo 14 testes smoke.
 A cobertura deverá ser ampliada conforme a evolução das histórias de usuário, dos planos de teste e dos riscos do projeto.
 
 Os testes E2E complementam, mas não substituem, os testes unitários, de integração, de API e de usabilidade.
+
+## Rastreabilidade de lotes — Sprint 4 / Release 3
+
+A suíte E2E foi ampliada para validar as funcionalidades
+de rastreabilidade de lotes e a regressão do recarregamento
+das páginas do sistema.
+
+### US-35 — Listagem de lotes por talhão e período
+
+- Listagem dos lotes associados ao talhão.
+- Isolamento entre lotes de diferentes talhões.
+- Aplicação e limpeza dos filtros de período.
+- Tratamento de períodos inválidos.
+- Mensagem para talhões sem lotes.
+- Consulta de rastreabilidade pelo Operador.
+
+### US-36 — Cancelamento e preservação de lotes
+
+- Reflexo do cancelamento da colheita no lote correspondente.
+- Preservação dos dados e do código do lote cancelado.
+- Exibição da situação e do motivo do cancelamento.
+- Preservação dos demais lotes.
+- Consulta de lotes cancelados pelo Operador.
+- Ausência de ação de reativação.
+
+### US-37 — Exportação de relatório de rastreabilidade
+
+- Exportação de relatórios PDF de lotes ativos e cancelados.
+- Validação dos cabeçalhos HTTP da exportação.
+- Verificação do download e dos marcadores do arquivo PDF.
+- Restrição da exportação ao perfil Gestor.
+- Rejeição de requisições sem autenticação.
+
+### Regressão do recarregamento de páginas
+
+Foram adicionados cenários para verificar o acesso direto
+e o recarregamento das rotas do frontend, garantindo que
+o proxy do Vite não encaminhe indevidamente requisições
+de navegação ao backend.
+
+Páginas contempladas:
+
+- Talhões.
+- Defensivos.
+- Registro de aplicação.
+- Registro de colheita.
+- Histórico do talhão.
+- Listagem e detalhes de lotes.
+
+### Preparação dos dados
+
+Os cenários de rastreabilidade utilizam a API real para
+cadastrar talhões e registrar colheitas, aproveitando a
+geração automática de lotes implementada na US-33.
+
+Cada cenário utiliza dados exclusivos e datas relativas
+ao dia de execução, considerando o fuso America/Fortaleza.
+
+### Resultados da ampliação
+
+- 18 novos cenários E2E.
+- 6 novos cenários classificados como smoke.
+- 63 cenários E2E acumulados.
+- 20 cenários smoke acumulados.
