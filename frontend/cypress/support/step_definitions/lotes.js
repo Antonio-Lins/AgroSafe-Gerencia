@@ -936,3 +936,182 @@ Then(
         ).should('not.exist');
     },
 );
+
+// US-37: exportação do relatório de rastreabilidade.
+
+When(
+    'solicito a exportação do relatório do lote',
+    () => {
+        cy.get('@loteSelecionado').then((lote) => {
+
+            cy.intercept({
+                method: 'GET',
+                pathname: `/lotes/${lote.codigo}/relatorio`,
+            }).as('exportarRelatorioLote');
+
+            cy.contains(
+                'button',
+                /^Exportar relatório \(PDF\)$/,
+            )
+                .should('be.visible')
+                .and('be.enabled')
+                .click();
+        });
+    },
+);
+
+Then(
+    'a API deve retornar o relatório em PDF',
+    () => {
+        cy.get('@loteSelecionado').then((lote) => {
+
+            const nomeArquivo =
+                `agrosafe-lote-${lote.codigo}.pdf`;
+
+            cy.wait('@exportarRelatorioLote')
+                .then(({ response }) => {
+
+                    expect(response.statusCode)
+                        .to.equal(200);
+
+                    expect(
+                        response.headers['content-type'],
+                    ).to.include('application/pdf');
+
+                    expect(
+                        response.headers['content-disposition'],
+                    ).to.include('attachment');
+
+                    expect(
+                        response.headers['content-disposition'],
+                    ).to.include(nomeArquivo);
+
+                    expect(
+                        response.headers['cache-control'],
+                    ).to.equal('no-store');
+                });
+
+            cy.contains(
+                'Download do relatório iniciado.',
+            ).should('be.visible');
+
+            cy.contains(
+                'button',
+                /^Exportar relatório \(PDF\)$/,
+            ).should('be.enabled');
+        });
+    },
+);
+
+Then(
+    'o arquivo PDF do lote deve ser baixado pelo navegador',
+    () => {
+        cy.get('@loteSelecionado').then((lote) => {
+
+            const nomeArquivo =
+                `agrosafe-lote-${lote.codigo}.pdf`;
+
+            const pastaDownloads =
+                Cypress.config('downloadsFolder');
+
+            const caminho =
+                `${pastaDownloads}/${nomeArquivo}`;
+
+            cy.readFile(caminho, null, {
+                timeout: 15000,
+            }).should((arquivo) => {
+
+                expect(arquivo.length)
+                    .to.be.greaterThan(0);
+
+                const assinatura = arquivo
+                    .subarray(0, 5)
+                    .toString('ascii');
+
+                expect(assinatura)
+                    .to.equal('%PDF-');
+
+                const finalArquivo = arquivo
+                    .subarray(-1024)
+                    .toString('ascii');
+
+                expect(finalArquivo)
+                    .to.include('%%EOF');
+            });
+        });
+    },
+);
+
+Then(
+    'a API deve impedir a exportação pelo Operador',
+    () => {
+        cy.get('@loteSelecionado').then((lote) => {
+
+            cy.request({
+                method: 'GET',
+                url: `/lotes/${lote.codigo}/relatorio`,
+
+                headers: {
+                    Accept:
+                        'application/pdf, application/problem+json',
+                },
+
+                failOnStatusCode: false,
+                followRedirect: false,
+            }).then(({ status, headers }) => {
+
+                expect(status).to.equal(403);
+
+                expect(headers['content-type'] ?? '')
+                    .not.to.include('application/pdf');
+            });
+        });
+    },
+);
+
+When(
+    'encerro a sessão para os testes de exportação',
+    () => {
+
+        cy.request({
+            method: 'POST',
+            url: '/api/auth/logout',
+        }).then(({ status }) => {
+
+            expect(status).to.be.oneOf([200, 204]);
+        });
+
+        cy.clearCookies();
+
+        cy.clearLocalStorage();
+    },
+);
+
+Then(
+    'a API deve impedir a exportação sem autenticação',
+    () => {
+        cy.get('@lotesTeste').then((lotes) => {
+
+            const lote = lotes[0];
+
+            cy.request({
+                method: 'GET',
+                url: `/lotes/${lote.codigo}/relatorio`,
+
+                headers: {
+                    Accept:
+                        'application/pdf, application/problem+json',
+                },
+
+                failOnStatusCode: false,
+                followRedirect: false,
+            }).then(({ status, headers }) => {
+
+                expect(status).to.equal(401);
+
+                expect(headers['content-type'] ?? '')
+                    .not.to.include('application/pdf');
+            });
+        });
+    },
+);
