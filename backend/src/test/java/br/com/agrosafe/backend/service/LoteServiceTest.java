@@ -17,6 +17,9 @@ import br.com.agrosafe.backend.lote.dto.LoteDetalheResponse;
 import br.com.agrosafe.backend.shared.exception.ResourceNotFoundException;
 import br.com.agrosafe.backend.talhao.Talhao;
 import br.com.agrosafe.backend.usuario.Usuario;
+import br.com.agrosafe.backend.talhao.TalhaoRepository;
+import br.com.agrosafe.backend.lote.dto.LoteResumoResponse;
+import br.com.agrosafe.backend.shared.exception.BusinessException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -47,12 +50,15 @@ class LoteServiceTest {
     @Mock
     private Usuario usuario;
 
+    @Mock
+    private TalhaoRepository talhaoRepository;
+
     private LoteService service;
     private Talhao talhao;
 
     @BeforeEach
     void setUp() {
-        service = new LoteService(loteRepository, aplicacaoRepository);
+        service = new LoteService(loteRepository, aplicacaoRepository, talhaoRepository);
 
         talhao = new Talhao("A1", BigDecimal.TEN, "Soja");
         ReflectionTestUtils.setField(talhao, "id", 1L);
@@ -155,4 +161,189 @@ class LoteServiceTest {
 
         verifyNoInteractions(aplicacaoRepository);
     }
+
+
+    @Test
+    void consultar_loteAtivo_retornaCancelamentoFalso() {
+
+        when(aplicacaoRepository.buscarAteDataColheita(
+                1L, DATA_COLHEITA))
+                .thenReturn(List.of());
+
+        LoteDetalheResponse resposta = service.consultar(CODIGO);
+
+        assertThat(resposta.cancelado()).isFalse();
+        assertThat(resposta.motivoCancelamento()).isNull();
+    }
+
+    @Test
+    void consultar_loteCancelado_preservaDadosEMotivo() {
+
+        Colheita colheita = new Colheita(
+                talhao,
+                usuario,
+                DATA_COLHEITA,
+                new BigDecimal("500.50")
+        );
+
+        colheita.cancelar(
+                "Colheita registrada por engano",
+                usuario,
+                LocalDateTime.of(2026, 10, 20, 10, 0)
+        );
+
+        Lote lote = new Lote(CODIGO, colheita, talhao);
+
+        when(loteRepository.findByCodigo(CODIGO))
+                .thenReturn(Optional.of(lote));
+
+        when(aplicacaoRepository.buscarAteDataColheita(
+                1L, DATA_COLHEITA))
+                .thenReturn(List.of(
+                        aplicacao(
+                                "Produto X",
+                                "Ativo X",
+                                10,
+                                LocalDate.of(2026, 10, 5)
+                        )
+                ));
+
+        LoteDetalheResponse resposta = service.consultar(CODIGO);
+
+        assertThat(resposta.cancelado()).isTrue();
+
+        assertThat(resposta.motivoCancelamento())
+                .isEqualTo("Colheita registrada por engano");
+
+        assertThat(resposta.codigo()).isEqualTo(CODIGO);
+
+        assertThat(resposta.dataColheita())
+                .isEqualTo(DATA_COLHEITA);
+
+        assertThat(resposta.quantidade())
+                .isEqualByComparingTo("500.50");
+
+        assertThat(resposta.aplicacoes()).hasSize(1);
+
+        assertThat(resposta.aplicacoes().get(0).defensivo())
+                .isEqualTo("Produto X");
+    }
+
+    @Test
+    void listar_semPeriodo_retornaResumoDosLotes() {
+
+        Lote lote = new Lote(
+                CODIGO,
+                new Colheita(
+                        talhao,
+                        usuario,
+                        DATA_COLHEITA,
+                        new BigDecimal("500.50")
+                ),
+                talhao
+        );
+
+        when(talhaoRepository.existsById(1L))
+                .thenReturn(true);
+
+        when(loteRepository.buscarPorTalhaoEPeriodo(
+                1L,
+                LocalDate.of(1, 1, 1),
+                LocalDate.of(9999, 12, 31)
+        )).thenReturn(List.of(lote));
+
+        List<LoteResumoResponse> resposta =
+                service.listar(1L, null, null);
+
+        assertThat(resposta).hasSize(1);
+
+        LoteResumoResponse resumo = resposta.get(0);
+
+        assertThat(resumo.codigo()).isEqualTo(CODIGO);
+        assertThat(resumo.talhaoId()).isEqualTo(1L);
+        assertThat(resumo.talhaoCodigo()).isEqualTo("A1");
+
+        assertThat(resumo.dataColheita())
+                .isEqualTo(DATA_COLHEITA);
+
+        assertThat(resumo.quantidade())
+                .isEqualByComparingTo("500.50");
+
+        assertThat(resumo.cancelado()).isFalse();
+
+        verifyNoInteractions(aplicacaoRepository);
+    }
+
+    @Test
+    void listar_comPeriodo_encaminhaDatasAoRepository() {
+
+        LocalDate inicio = LocalDate.of(2026, 10, 1);
+        LocalDate fim = LocalDate.of(2026, 10, 31);
+
+        when(talhaoRepository.existsById(1L))
+                .thenReturn(true);
+
+        when(loteRepository.buscarPorTalhaoEPeriodo(
+                1L, inicio, fim))
+                .thenReturn(List.of());
+
+        assertThat(service.listar(1L, inicio, fim))
+                .isEmpty();
+
+        verifyNoInteractions(aplicacaoRepository);
+    }
+
+    @Test
+    void listar_talhaoSemLotes_retornaListaVazia() {
+
+        when(talhaoRepository.existsById(1L))
+                .thenReturn(true);
+
+        when(loteRepository.buscarPorTalhaoEPeriodo(
+                1L,
+                LocalDate.of(1, 1, 1),
+                LocalDate.of(9999, 12, 31)
+        )).thenReturn(List.of());
+
+        assertThat(service.listar(1L, null, null))
+                .isEmpty();
+    }
+
+    @Test
+    void listar_periodoInvalido_lancaExcecao() {
+
+        LocalDate inicio = LocalDate.of(2026, 10, 31);
+        LocalDate fim = LocalDate.of(2026, 10, 1);
+
+        assertThatThrownBy(() ->
+                service.listar(1L, inicio, fim))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage(
+                        "Período inválido: a data inicial não pode ser posterior à data final."
+                );
+
+        verifyNoInteractions(
+                talhaoRepository,
+                loteRepository,
+                aplicacaoRepository
+        );
+    }
+
+    @Test
+    void listar_talhaoInexistente_lancaNaoEncontrado() {
+
+        when(talhaoRepository.existsById(999L))
+                .thenReturn(false);
+
+        assertThatThrownBy(() ->
+                service.listar(999L, null, null))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Talhão não encontrado.");
+
+        verifyNoInteractions(
+                loteRepository,
+                aplicacaoRepository
+        );
+    }
+
 }

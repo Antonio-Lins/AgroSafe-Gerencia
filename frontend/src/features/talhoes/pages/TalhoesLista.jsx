@@ -129,6 +129,7 @@ export default function TalhoesLista() {
                       <th>Estado</th>
                       <th>Colheita</th>
                       <th>Histórico</th>
+                      <th>Lotes</th>
                       {ehGestor && <th></th>}
                     </tr>
                     </thead>
@@ -175,6 +176,15 @@ export default function TalhoesLista() {
                                   aria-label={`Ver histórico do talhão ${t.codigo}`}
                               >
                                 Histórico
+                              </Link>
+                            </td>
+                            <td data-label="Lotes">
+                              <Link
+                                  to={`/rastreabilidade/talhao/${t.id}`}
+                                  className="btn ghost sm link-btn"
+                                  aria-label={`Ver lotes do talhão ${t.codigo}`}
+                              >
+                                Lotes
                               </Link>
                             </td>
                             {ehGestor && (

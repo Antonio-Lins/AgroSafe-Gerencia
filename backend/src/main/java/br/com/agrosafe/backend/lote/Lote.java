@@ -58,4 +58,15 @@ public class Lote {
     public Talhao getTalhao() {
         return talhao;
     }
+
+    // US-36: a situação do lote acompanha a situação da colheita.
+    public boolean isCancelado() {
+        return colheita.isCancelada();
+    }
+
+    public String getMotivoCancelamento() {
+        return isCancelado()
+                ? colheita.getMotivoCancelamento()
+                : null;
+    }
 }

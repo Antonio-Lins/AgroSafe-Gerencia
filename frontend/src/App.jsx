@@ -12,6 +12,8 @@ import HistoricoTalhao from './features/talhoes/pages/HistoricoTalhao.jsx';
 import DefensivosLista from './features/defensivos/pages/DefensivosLista.jsx';
 import AplicacaoNova from './features/aplicacoes/pages/AplicacaoNova.jsx';
 import RegistrarColheita from './features/colheitas/pages/RegistrarColheita.jsx';
+import LotesLista from './features/lotes/pages/LotesLista.jsx';
+import LoteDetalhe from './features/lotes/pages/LoteDetalhe.jsx';
 
 export default function App() {
   return (
@@ -35,6 +37,18 @@ export default function App() {
                 <Route
                     path="talhoes/:id/historico"
                     element={<HistoricoTalhao />}
+                />
+
+                {/* US-35: listagem de lotes por talhão e período */}
+                <Route
+                    path="rastreabilidade/talhao/:id"
+                    element={<LotesLista />}
+                />
+
+                {/* US-34, US-36 e US-37: detalhes e exportação */}
+                <Route
+                    path="rastreabilidade/lote/:codigo"
+                    element={<LoteDetalhe />}
                 />
 
                 {/* SCRUM-72: CRUD de defensivos */}
