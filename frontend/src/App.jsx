@@ -14,6 +14,7 @@ import AplicacaoNova from './features/aplicacoes/pages/AplicacaoNova.jsx';
 import RegistrarColheita from './features/colheitas/pages/RegistrarColheita.jsx';
 import LotesLista from './features/lotes/pages/LotesLista.jsx';
 import LoteDetalhe from './features/lotes/pages/LoteDetalhe.jsx';
+import UsuarioNovo from './features/usuarios/pages/UsuarioNovo.jsx';
 
 export default function App() {
   return (
@@ -68,6 +69,14 @@ export default function App() {
                     path="colheitas/nova"
                     element={<RegistrarColheita />}
                 />
+
+                {/* SCRUM-14 (US-29): cadastro de usuário (somente Gestor) */}
+                <Route element={<RotaProtegida perfis={['GESTOR']} />}>
+                  <Route
+                      path="usuarios/novo"
+                      element={<UsuarioNovo />}
+                  />
+                </Route>
               </Route>
             </Route>
 
