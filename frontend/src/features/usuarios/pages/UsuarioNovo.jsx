@@ -42,6 +42,13 @@ export default function UsuarioNovo() {
 
         if (!senha.trim()) {
             novosErros.senha = 'A senha é obrigatória';
+        } else {
+            // O limite é em bytes (UTF-8), igual ao do servidor: acentos ocupam mais de 1 byte.
+            const bytes = new TextEncoder().encode(senha).length;
+
+            if (bytes < 8 || bytes > 72) {
+                novosErros.senha = 'A senha deve ter de 8 a 72 caracteres';
+            }
         }
 
         if (!perfil) {

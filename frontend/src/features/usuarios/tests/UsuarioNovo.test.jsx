@@ -63,6 +63,36 @@ describe('UsuarioNovo - US-29', () => {
         expect(criarUsuario).not.toHaveBeenCalled();
     });
 
+    it('recusa senha com menos de 8 caracteres', async () => {
+        const user = userEvent.setup();
+        renderizarTela();
+
+        await preencherFormulario(user);
+        await user.clear(screen.getByLabelText('Senha'));
+        await user.type(screen.getByLabelText('Senha'), 'Ab@1234');
+        await cadastrar(user);
+
+        expect(
+            screen.getByText('A senha deve ter de 8 a 72 caracteres')
+        ).toBeInTheDocument();
+        expect(criarUsuario).not.toHaveBeenCalled();
+    });
+
+    it('conta a senha em bytes: 40 letras com acento passam de 72 bytes', async () => {
+        const user = userEvent.setup();
+        renderizarTela();
+
+        await preencherFormulario(user);
+        await user.clear(screen.getByLabelText('Senha'));
+        await user.type(screen.getByLabelText('Senha'), 'ã'.repeat(40));
+        await cadastrar(user);
+
+        expect(
+            screen.getByText('A senha deve ter de 8 a 72 caracteres')
+        ).toBeInTheDocument();
+        expect(criarUsuario).not.toHaveBeenCalled();
+    });
+
     it('cadastra o usuário, mostra o sucesso e limpa o formulário', async () => {
         criarUsuario.mockResolvedValue({
             ok: true,
