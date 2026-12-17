@@ -25,11 +25,40 @@ export default function UsuarioNovo() {
         setPerfil('');
     }
 
+    function validar() {
+        const novosErros = {};
+
+        if (!nome.trim()) {
+            novosErros.nome = 'O nome é obrigatório';
+        }
+
+        if (!email.trim()) {
+            novosErros.email = 'O e-mail é obrigatório';
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+            novosErros.email = 'Informe um e-mail válido';
+        }
+
+        if (!senha.trim()) {
+            novosErros.senha = 'A senha é obrigatória';
+        }
+
+        if (!perfil) {
+            novosErros.perfil = 'O perfil é obrigatório';
+        }
+
+        return novosErros;
+    }
+
     async function enviar(evento) {
         evento.preventDefault();
 
-        setErros({});
+        const novosErros = validar();
+        setErros(novosErros);
         setErroGeral('');
+
+        if (Object.keys(novosErros).length > 0) {
+            return;
+        }
 
         const dados = {
             nome: nome.trim(),
