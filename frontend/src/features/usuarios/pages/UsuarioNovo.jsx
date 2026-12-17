@@ -1,16 +1,61 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import { criarUsuario } from '../services/usuarioService.js';
 
 import '../../../styles/componentes.css';
 import '../../../styles/usuarios.css';
 
 export default function UsuarioNovo() {
+    const navigate = useNavigate();
+
     const [nome, setNome] = useState('');
     const [email, setEmail] = useState('');
     const [senha, setSenha] = useState('');
     const [perfil, setPerfil] = useState('');
 
-    // Preenchido nos próximos commits (validação e retorno da API)
-    const erros = {};
+    const [erros, setErros] = useState({});
+    const [erroGeral, setErroGeral] = useState('');
+    const [salvando, setSalvando] = useState(false);
+
+    function limparFormulario() {
+        setNome('');
+        setEmail('');
+        setSenha('');
+        setPerfil('');
+    }
+
+    async function enviar(evento) {
+        evento.preventDefault();
+
+        setErros({});
+        setErroGeral('');
+
+        const dados = {
+            nome: nome.trim(),
+            email: email.trim(),
+            senha,
+            perfil: perfil || null,
+        };
+
+        setSalvando(true);
+
+        try {
+            const resultado = await criarUsuario(dados);
+
+            if (resultado.ok) {
+                limparFormulario();
+                return;
+            }
+
+            setErros(resultado.campos ?? {});
+            setErroGeral(resultado.mensagem);
+        } catch {
+            setErroGeral('Não foi possível cadastrar o usuário.');
+        } finally {
+            setSalvando(false);
+        }
+    }
 
     return (
         <>
@@ -24,7 +69,7 @@ export default function UsuarioNovo() {
             </div>
 
             <div className="card usuario-card">
-                <form noValidate>
+                <form onSubmit={enviar} noValidate>
                     <label htmlFor="usuario-nome">Nome</label>
 
                     <input
@@ -85,7 +130,26 @@ export default function UsuarioNovo() {
 
                     <div className="err">{erros.perfil}</div>
 
-                    {/* Botões e envio entram nos próximos commits */}
+                    {erroGeral && (
+                        <div className="form-err" role="alert">
+                            {erroGeral}
+                        </div>
+                    )}
+
+                    <div className="usuario-acoes">
+                        <button
+                            type="button"
+                            className="btn ghost"
+                            onClick={() => navigate('/')}
+                            disabled={salvando}
+                        >
+                            Cancelar
+                        </button>
+
+                        <button type="submit" className="btn" disabled={salvando}>
+                            {salvando ? 'Cadastrando...' : 'Cadastrar'}
+                        </button>
+                    </div>
                 </form>
             </div>
         </>
