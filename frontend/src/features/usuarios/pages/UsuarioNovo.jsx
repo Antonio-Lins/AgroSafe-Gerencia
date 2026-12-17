@@ -18,6 +18,8 @@ export default function UsuarioNovo() {
     const [erroGeral, setErroGeral] = useState('');
     const [salvando, setSalvando] = useState(false);
 
+    const [sucesso, setSucesso] = useState('');
+
     function limparFormulario() {
         setNome('');
         setEmail('');
@@ -55,6 +57,7 @@ export default function UsuarioNovo() {
         const novosErros = validar();
         setErros(novosErros);
         setErroGeral('');
+        setSucesso('');
 
         if (Object.keys(novosErros).length > 0) {
             return;
@@ -74,6 +77,7 @@ export default function UsuarioNovo() {
 
             if (resultado.ok) {
                 limparFormulario();
+                setSucesso(`Usuário ${dados.nome} cadastrado com sucesso.`);
                 return;
             }
 
@@ -168,6 +172,12 @@ export default function UsuarioNovo() {
                     {erroGeral && (
                         <div className="form-err" role="alert">
                             {erroGeral}
+                        </div>
+                    )}
+                    
+                    {sucesso && (
+                        <div className="form-ok" role="status">
+                            {sucesso}
                         </div>
                     )}
 
