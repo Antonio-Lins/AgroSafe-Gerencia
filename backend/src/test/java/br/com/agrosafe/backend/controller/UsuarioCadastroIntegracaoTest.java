@@ -1,6 +1,8 @@
 package br.com.agrosafe.backend.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -137,6 +140,67 @@ class UsuarioCadastroIntegracaoTest {
 
         assertThat(usuarioRepository.findByEmailIgnoreCase("joao@fazenda.com")).isEmpty();
         assertThat(usuarioRepository.count()).isEqualTo(totalAntes);
+    }
+
+    private static String usuarioJson(String email, String senha, String perfil) {
+        return """
+                {"nome": "João Silva", "email": "%s", "senha": "%s", "perfil": "%s"}
+                """.formatted(email, senha, perfil);
+    }
+
+    private void assertSenhaRecusada(String senha) throws Exception {
+        mockMvc.perform(post("/usuarios").contentType(APPLICATION_JSON)
+                        .content(usuarioJson("joao@fazenda.com", senha, "OPERADOR")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.senha").value("A senha deve ter de 8 a 72 caracteres"))
+                .andExpect(content().string(not(containsString(senha))));
+
+        assertThat(usuarioRepository.findByEmailIgnoreCase("joao@fazenda.com")).isEmpty();
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-29-06: E-mail com formato inválido não salva (400)")
+    void emailComFormatoInvalidoNaoSalva() throws Exception {
+        mockMvc.perform(post("/usuarios").contentType(APPLICATION_JSON)
+                        .content(usuarioJson("joao", "Senha@123", "OPERADOR")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.email").value("Informe um e-mail válido"));
+
+        assertThat(usuarioRepository.findByEmailIgnoreCase("joao")).isEmpty();
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-29-07: Senha com menos de 8 caracteres não salva e não é devolvida (400)")
+    void senhaCurtaNaoSalva() throws Exception {
+        assertSenhaRecusada("Ab@1234");
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-29-08: Senha com mais de 72 bytes não salva (400)")
+    void senhaLongaNaoSalva() throws Exception {
+        assertSenhaRecusada("a".repeat(73));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-29-09: Senha com acentos conta bytes, não caracteres (40 'ã' = 80 bytes)")
+    void senhaComAcentosAcimaDoLimiteDeBytesNaoSalva() throws Exception {
+        assertSenhaRecusada("ã".repeat(40));
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-29-10: Perfil inexistente não salva e indica o campo perfil (400)")
+    void perfilInexistenteNaoSalva() throws Exception {
+        mockMvc.perform(post("/usuarios").contentType(APPLICATION_JSON)
+                        .content(usuarioJson("joao@fazenda.com", "Senha@123", "ADMIN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.perfil").value("Perfil inválido. Use GESTOR ou OPERADOR"));
+
+        assertThat(usuarioRepository.findByEmailIgnoreCase("joao@fazenda.com")).isEmpty();
     }
 
 }
