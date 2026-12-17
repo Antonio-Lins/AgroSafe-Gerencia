@@ -114,4 +114,17 @@ class UsuarioCadastroIntegracaoTest {
         assertThat(usuarioRepository.count()).isEqualTo(totalAntes);
     }
 
+    @Test
+    @WithMockUser(roles = "OPERADOR")
+    @DisplayName("CT-29-04: Operador não cadastra usuário (403) e nada é gravado")
+    void operadorNaoCadastraUsuario() throws Exception {
+        long totalAntes = usuarioRepository.count();
+
+        mockMvc.perform(post("/usuarios").contentType(APPLICATION_JSON).content(USUARIO_JSON))
+                .andExpect(status().isForbidden());
+
+        assertThat(usuarioRepository.findByEmailIgnoreCase("joao@fazenda.com")).isEmpty();
+        assertThat(usuarioRepository.count()).isEqualTo(totalAntes);
+    }
+
 }
