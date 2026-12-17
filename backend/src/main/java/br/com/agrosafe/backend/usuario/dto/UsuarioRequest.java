@@ -1,10 +1,9 @@
 package br.com.agrosafe.backend.usuario.dto;
 
-import br.com.agrosafe.backend.usuario.Perfil;
 import br.com.agrosafe.backend.usuario.validacao.SenhaValida;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record UsuarioRequest(
@@ -21,4 +20,8 @@ public record UsuarioRequest(
         @SenhaValida
         String senha,
 
-        @NotNull(message = "O perfil é obrigatório") Perfil perfil) {}
+        // O padrão aceita vazio de propósito: "vazio" é responsabilidade do @NotBlank,
+        // para a mensagem certa aparecer ("obrigatório" e não "inválido").
+        @NotBlank(message = "O perfil é obrigatório")
+        @Pattern(regexp = "GESTOR|OPERADOR|", message = "Perfil inválido. Use GESTOR ou OPERADOR")
+        String perfil) {}

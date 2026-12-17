@@ -41,7 +41,7 @@ public class UsuarioService {
                 request.nome().strip(),
                 email,
                 passwordEncoder.encode(request.senha()),
-                request.perfil());
+                Perfil.valueOf(request.perfil()));
 
         return UsuarioResponse.de(usuarioRepository.save(usuario));
     }
