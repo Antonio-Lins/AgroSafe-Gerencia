@@ -1,4 +1,5 @@
 package br.com.agrosafe.backend.usuario;
+import java.util.Locale;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,8 +31,8 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioResponse criar(UsuarioRequest request) {
-        String email = request.email().strip();
-
+        String email = request.email().strip().toLowerCase(Locale.ROOT);
+        
         if (usuarioRepository.existsByEmailIgnoreCase(email)) {
             throw new BusinessException("E-mail já está em uso.", HttpStatus.CONFLICT);
         }
