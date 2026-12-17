@@ -77,6 +77,12 @@ export default function UsuarioNovo() {
                 return;
             }
 
+            // 409: o único conflito possível no cadastro é o e-mail já em uso
+            if (resultado.status === 409) {
+                setErros({ email: resultado.mensagem });
+                return;
+            }
+
             setErros(resultado.campos ?? {});
             setErroGeral(resultado.mensagem);
         } catch {
