@@ -37,6 +37,11 @@ class UsuarioCadastroIntegracaoTest {
             {"nome": "João Silva", "email": "joao@fazenda.com", "senha": "Senha@123", "perfil": "OPERADOR"}
             """;
 
+    private static final String USUARIO_VAZIO_JSON =
+            """
+            {"nome": "", "email": "", "senha": "", "perfil": null}
+            """;
+
     @Autowired
     private WebApplicationContext context;
 
@@ -74,4 +79,21 @@ class UsuarioCadastroIntegracaoTest {
         assertThat(salvo.getSenhaHash()).isNotEqualTo("Senha@123");
         assertThat(passwordEncoder.matches("Senha@123", salvo.getSenhaHash())).isTrue();
     }
+
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-29-02: Campos obrigatórios vazios não salvam e indicam cada campo (400)")
+    void camposObrigatoriosVaziosNaoSalvam() throws Exception {
+        long totalAntes = usuarioRepository.count();
+
+        mockMvc.perform(post("/usuarios").contentType(APPLICATION_JSON).content(USUARIO_VAZIO_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.nome").value("O nome é obrigatório"))
+                .andExpect(jsonPath("$.campos.email").value("O e-mail é obrigatório"))
+                .andExpect(jsonPath("$.campos.senha").value("A senha é obrigatória"))
+                .andExpect(jsonPath("$.campos.perfil").value("O perfil é obrigatório"));
+
+        assertThat(usuarioRepository.count()).isEqualTo(totalAntes);
+    }
+
 }
