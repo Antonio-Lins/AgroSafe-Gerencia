@@ -39,6 +39,11 @@ export default defineConfig({
         changeOrigin: true,
         bypass: ignorarNavegacao,
       },
+      '/usuarios': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        bypass: ignorarNavegacao,
+      },
       '/lotes': {
         target: 'http://localhost:8080',
         changeOrigin: true,

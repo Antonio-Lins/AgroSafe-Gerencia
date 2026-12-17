@@ -10,6 +10,7 @@ const ITENS_MENU = [
   { to: '/talhoes', rotulo: 'Talhões' },
   { to: '/defensivos', rotulo: 'Defensivos' },
   { to: '/aplicacoes/nova', rotulo: 'Registrar aplicação' },
+  { to: '/usuarios/novo', rotulo: 'Novo usuário', somenteGestor: true },
 ];
 
 export default function Layout() {
@@ -60,8 +61,7 @@ export default function Layout() {
               className={`app-menu${menuAberto ? ' aberto' : ''}`}
               aria-label="Principal"
           >
-            {ITENS_MENU.map((item) => (
-                <NavLink
+            {ITENS_MENU.filter((item) => !item.somenteGestor || ehGestor).map((item) => (                <NavLink
                     key={item.to}
                     to={item.to}
                     end={item.fim}

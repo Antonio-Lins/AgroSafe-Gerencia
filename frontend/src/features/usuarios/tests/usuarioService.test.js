@@ -1,0 +1,94 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+import { apiFetch } from '../../../shared/services/api.js';
+import { criarUsuario } from '../services/usuarioService.js';
+
+vi.mock('../../../shared/services/api.js', () => ({
+    apiFetch: vi.fn(),
+}));
+
+const usuario = {
+    nome: 'João Silva',
+    email: 'joao@fazenda.com',
+    senha: 'Senha@123',
+    perfil: 'OPERADOR',
+};
+
+describe('usuarioService - US-29', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    it('envia os dados ao endpoint de usuários', async () => {
+        apiFetch.mockResolvedValue({
+            ok: true,
+            status: 201,
+            json: async () => ({ id: 7, nome: 'João Silva', email: 'joao@fazenda.com', perfil: 'OPERADOR' }),
+        });
+
+        const resultado = await criarUsuario(usuario);
+
+        expect(apiFetch).toHaveBeenCalledWith('/usuarios', {
+            method: 'POST',
+            body: JSON.stringify(usuario),
+        });
+        expect(resultado.ok).toBe(true);
+        expect(resultado.dados.id).toBe(7);
+    });
+
+    it('retorna a mensagem de e-mail já em uso (409)', async () => {
+        apiFetch.mockResolvedValue({
+            ok: false,
+            status: 409,
+            json: async () => ({ detail: 'E-mail já está em uso.' }),
+        });
+
+        const resultado = await criarUsuario(usuario);
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.status).toBe(409);
+        expect(resultado.mensagem).toBe('E-mail já está em uso.');
+    });
+
+    it('retorna os erros de campos obrigatórios (400)', async () => {
+        apiFetch.mockResolvedValue({
+            ok: false,
+            status: 400,
+            json: async () => ({
+                detail: 'Dados inválidos.',
+                campos: { nome: 'O nome é obrigatório', perfil: 'O perfil é obrigatório' },
+            }),
+        });
+
+        const resultado = await criarUsuario({});
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.status).toBe(400);
+        expect(resultado.campos.nome).toBe('O nome é obrigatório');
+        expect(resultado.campos.perfil).toBe('O perfil é obrigatório');
+    });
+
+    it('usa mensagem padrão quando o Operador não tem permissão (403)', async () => {
+        apiFetch.mockResolvedValue({
+            ok: false,
+            status: 403,
+            json: async () => ({}),
+        });
+
+        const resultado = await criarUsuario(usuario);
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.status).toBe(403);
+        expect(resultado.mensagem).toBe('Você não tem permissão para fazer isso.');
+    });
+
+    it('trata falha de conexão com o servidor', async () => {
+        apiFetch.mockRejectedValue(new Error('Falha de conexão'));
+
+        const resultado = await criarUsuario(usuario);
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.status).toBe(0);
+        expect(resultado.mensagem).toContain('Não foi possível conectar');
+    });
+});
