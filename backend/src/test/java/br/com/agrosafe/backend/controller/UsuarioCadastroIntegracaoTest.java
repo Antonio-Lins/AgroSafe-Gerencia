@@ -96,4 +96,22 @@ class UsuarioCadastroIntegracaoTest {
         assertThat(usuarioRepository.count()).isEqualTo(totalAntes);
     }
 
+    @Test
+    @WithMockUser(roles = "GESTOR")
+    @DisplayName("CT-29-03: E-mail já existente não salva e informa que está em uso (409)")
+    void emailDuplicadoNaoSalva() throws Exception {
+        usuarioRepository.save(new Usuario(
+                "João Existente",
+                "joao@fazenda.com",
+                passwordEncoder.encode("Outra@123"),
+                Perfil.OPERADOR));
+        long totalAntes = usuarioRepository.count();
+
+        mockMvc.perform(post("/usuarios").contentType(APPLICATION_JSON).content(USUARIO_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("E-mail já está em uso."));
+
+        assertThat(usuarioRepository.count()).isEqualTo(totalAntes);
+    }
+
 }
