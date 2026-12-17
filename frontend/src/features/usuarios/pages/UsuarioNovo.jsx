@@ -1,11 +1,13 @@
 import { useState } from 'react';
 
 import '../../../styles/componentes.css';
+import '../../../styles/usuarios.css';
 
 export default function UsuarioNovo() {
     const [nome, setNome] = useState('');
     const [email, setEmail] = useState('');
     const [senha, setSenha] = useState('');
+    const [perfil, setPerfil] = useState('');
 
     // Preenchido nos próximos commits (validação e retorno da API)
     const erros = {};
@@ -21,7 +23,7 @@ export default function UsuarioNovo() {
                 </div>
             </div>
 
-            <div className="card">
+            <div className="card usuario-card">
                 <form noValidate>
                     <label htmlFor="usuario-nome">Nome</label>
 
@@ -67,7 +69,23 @@ export default function UsuarioNovo() {
 
                     <div className="err">{erros.senha}</div>
 
-                    {/* Perfil, botões e envio entram nos próximos commits */}
+                    <label htmlFor="usuario-perfil">Perfil</label>
+
+                    <select
+                        id="usuario-perfil"
+                        value={perfil}
+                        className={erros.perfil ? 'bad' : ''}
+                        aria-invalid={Boolean(erros.perfil)}
+                        onChange={(e) => setPerfil(e.target.value)}
+                    >
+                        <option value="">Selecione o perfil</option>
+                        <option value="OPERADOR">Operador</option>
+                        <option value="GESTOR">Gestor</option>
+                    </select>
+
+                    <div className="err">{erros.perfil}</div>
+
+                    {/* Botões e envio entram nos próximos commits */}
                 </form>
             </div>
         </>

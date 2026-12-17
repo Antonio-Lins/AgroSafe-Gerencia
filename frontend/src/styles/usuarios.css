@@ -1,0 +1,28 @@
+/* Tela de cadastro de usuário (US-29) */
+
+.usuario-card {
+    padding: 1.5rem;
+    overflow: visible;
+}
+
+.usuario-card form {
+    max-width: 480px;
+}
+
+.usuario-card select {
+    width: 100%;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+}
+
+.usuario-card select:focus {
+    border-color: var(--green);
+}
+
+.usuario-card select.bad {
+    border-color: var(--red);
+}
