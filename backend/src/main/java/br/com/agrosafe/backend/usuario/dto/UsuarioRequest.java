@@ -1,6 +1,7 @@
 package br.com.agrosafe.backend.usuario.dto;
 
 import br.com.agrosafe.backend.usuario.Perfil;
+import br.com.agrosafe.backend.usuario.validacao.SenhaValida;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -16,6 +17,8 @@ public record UsuarioRequest(
         @Size(max = 150, message = "O e-mail deve ter no máximo 150 caracteres")
         String email,
 
-        @NotBlank(message = "A senha é obrigatória") String senha,
+        @NotBlank(message = "A senha é obrigatória")
+        @SenhaValida
+        String senha,
 
         @NotNull(message = "O perfil é obrigatório") Perfil perfil) {}
