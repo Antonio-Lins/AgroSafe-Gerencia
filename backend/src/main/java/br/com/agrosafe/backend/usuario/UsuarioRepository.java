@@ -1,12 +1,30 @@
 package br.com.agrosafe.backend.usuario;
 
 import java.util.Optional;
-import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+public interface UsuarioRepository
+        extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByEmailIgnoreCase(String email);
 
-    /** Usado pela carga inicial (US-04) para não duplicar usuários a cada reinício. */
+    /** Usado pela carga inicial (US-04). */
     boolean existsByEmailIgnoreCase(String email);
+
+    long countByPerfilAndAtivoTrue(Perfil perfil);
+
+    /**
+     * Bloqueio transacional compartilhado pelas operações
+     * administrativas que alteram usuários existentes.
+     */
+    @Query(value = """
+            SELECT id
+            FROM usuarios
+            ORDER BY id
+            FETCH FIRST 1 ROW ONLY
+            FOR UPDATE
+            """, nativeQuery = true)
+    Optional<Long> bloquearGestaoUsuarios();
 }

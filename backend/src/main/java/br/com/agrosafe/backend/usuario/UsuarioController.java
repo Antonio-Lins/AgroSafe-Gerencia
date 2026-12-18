@@ -7,9 +7,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 
 import br.com.agrosafe.backend.auth.dto.UsuarioResponse;
 import br.com.agrosafe.backend.usuario.dto.UsuarioRequest;
+import br.com.agrosafe.backend.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 
 @RestController
@@ -27,5 +31,15 @@ public class UsuarioController {
     @PreAuthorize("hasRole('GESTOR')")
     public UsuarioResponse criar(@Valid @RequestBody UsuarioRequest request) {
         return service.criar(request);
+    }
+
+    @PatchMapping("/{id}/desativacao")
+    @ResponseStatus(HttpStatus.OK)
+    @PreAuthorize("hasRole('GESTOR')")
+    public UsuarioResponse desativar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UsuarioAutenticado autenticado
+    ) {
+        return service.desativar(id, autenticado);
     }
 }
