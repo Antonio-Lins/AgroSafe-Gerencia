@@ -51,6 +51,19 @@ public class Usuario {
         this.perfil = perfil;
     }
 
+    public void desativar() {
+        if (!ativo) {
+            return;
+        }
+
+        this.ativo = false;
+        invalidarAutenticacao();
+    }
+
+    public void invalidarAutenticacao() {
+        this.versaoAutenticacao++;
+    }
+
     public Long getId() {
         return id;
     }

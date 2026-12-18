@@ -2,7 +2,6 @@ package br.com.agrosafe.backend.security;
 
 import br.com.agrosafe.backend.usuario.Usuario;
 import br.com.agrosafe.backend.usuario.UsuarioRepository;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -10,9 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Carrega o usuário pelo e-mail para o Spring Security.
- * O Perfil vira a autoridade ROLE_GESTOR ou ROLE_OPERADOR, que é o que o
- * hasRole('GESTOR') dos controllers (US-03) espera.
+ * Carrega o usuário pelo e-mail para o Spring Security,
+ * considerando seu perfil, estado e versão de autenticação.
  */
 @Service
 public class UsuarioDetailsService implements UserDetailsService {
@@ -25,13 +23,14 @@ public class UsuarioDetailsService implements UserDetailsService {
 
     @Override
     @Transactional(readOnly = true)
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email.strip())
-                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado."));
+    public UserDetails loadUserByUsername(String email)
+            throws UsernameNotFoundException {
 
-        return User.withUsername(usuario.getEmail())
-                .password(usuario.getSenhaHash())
-                .roles(usuario.getPerfil().name())
-                .build();
+        Usuario usuario = usuarioRepository
+                .findByEmailIgnoreCase(email.strip())
+                .orElseThrow(() ->
+                        new UsernameNotFoundException("Usuário não encontrado."));
+
+        return new UsuarioAutenticado(usuario);
     }
 }

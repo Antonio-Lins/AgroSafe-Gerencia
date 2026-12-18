@@ -232,6 +232,70 @@ class AuthIntegracaoTest {
         assertThat(talhaoRepository.count()).isZero();
     }
 
+    @Test
+    @DisplayName("Usuário inativo não consegue realizar login")
+    void usuarioInativoNaoConsegueRealizarLogin() throws Exception {
+        Usuario usuario = usuarioRepository
+                .findByEmailIgnoreCase(EMAIL_OPERADOR)
+                .orElseThrow();
+
+        usuario.desativar();
+        usuarioRepository.saveAndFlush(usuario);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(APPLICATION_JSON)
+                        .content(loginJson(EMAIL_OPERADOR, SENHA)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail")
+                        .value("E-mail ou senha inválidos."));
+    }
+
+    @Test
+    @DisplayName("Desativação invalida as sessões existentes")
+    void desativacaoInvalidaSessoesExistentes() throws Exception {
+        MockHttpSession primeiraSessao = logar(EMAIL_OPERADOR);
+        MockHttpSession segundaSessao = logar(EMAIL_OPERADOR);
+
+        Usuario usuario = usuarioRepository
+                .findByEmailIgnoreCase(EMAIL_OPERADOR)
+                .orElseThrow();
+
+        usuario.desativar();
+        usuarioRepository.saveAndFlush(usuario);
+
+        mockMvc.perform(get("/api/auth/me")
+                        .session(primeiraSessao))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/talhoes")
+                        .session(segundaSessao))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Mudança da versão de autenticação invalida a sessão anterior")
+    void mudancaDeVersaoInvalidaSessaoAnterior() throws Exception {
+        MockHttpSession sessaoAnterior = logar(EMAIL_OPERADOR);
+
+        Usuario usuario = usuarioRepository
+                .findByEmailIgnoreCase(EMAIL_OPERADOR)
+                .orElseThrow();
+
+        usuario.invalidarAutenticacao();
+        usuarioRepository.saveAndFlush(usuario);
+
+        mockMvc.perform(get("/api/auth/me")
+                        .session(sessaoAnterior))
+                .andExpect(status().isUnauthorized());
+
+        MockHttpSession novaSessao = logar(EMAIL_OPERADOR);
+
+        mockMvc.perform(get("/api/auth/me")
+                        .session(novaSessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(EMAIL_OPERADOR));
+    }
+
     // ------------------------------------------------------------------
     // Apoio
     // ------------------------------------------------------------------
