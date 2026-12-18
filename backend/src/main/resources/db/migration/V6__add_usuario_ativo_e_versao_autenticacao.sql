@@ -1,0 +1,5 @@
+ALTER TABLE usuarios
+    ADD COLUMN ativo BOOLEAN NOT NULL DEFAULT TRUE;
+
+ALTER TABLE usuarios
+    ADD COLUMN versao_autenticacao BIGINT NOT NULL DEFAULT 0;

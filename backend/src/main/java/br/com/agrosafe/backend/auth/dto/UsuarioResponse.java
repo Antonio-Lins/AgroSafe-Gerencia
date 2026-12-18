@@ -8,13 +8,15 @@ public record UsuarioResponse(
         Long id,
         String nome,
         String email,
-        Perfil perfil
+        Perfil perfil,
+        Boolean ativo
 ) {
     public static UsuarioResponse de(Usuario usuario) {
         return new UsuarioResponse(
                 usuario.getId(),
                 usuario.getNome(),
                 usuario.getEmail(),
-                usuario.getPerfil());
+                usuario.getPerfil(),
+                usuario.isAtivo());
     }
 }
