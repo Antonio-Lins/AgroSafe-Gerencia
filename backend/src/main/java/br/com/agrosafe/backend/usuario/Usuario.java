@@ -60,6 +60,22 @@ public class Usuario {
         invalidarAutenticacao();
     }
 
+    /**
+     * Atualiza os dados cadastrais (US-30). Se o e-mail ou o perfil mudam,
+     * as sessões abertas deixam de valer e o usuário precisa entrar de novo.
+     */
+    public void atualizar(String nome, String email, Perfil perfil) {
+        boolean acessoMudou = !this.email.equals(email) || this.perfil != perfil;
+
+        this.nome = nome;
+        this.email = email;
+        this.perfil = perfil;
+
+        if (acessoMudou) {
+            invalidarAutenticacao();
+        }
+    }
+
     public void invalidarAutenticacao() {
         this.versaoAutenticacao++;
     }
