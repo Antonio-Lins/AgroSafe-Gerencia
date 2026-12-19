@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import java.util.List;
 
 public interface UsuarioRepository
         extends JpaRepository<Usuario, Long> {
@@ -12,6 +13,10 @@ public interface UsuarioRepository
 
     /** Usado pela carga inicial (US-04). */
     boolean existsByEmailIgnoreCase(String email);
+
+    /**ativos e inativos, ordenados por nome (sem diferenciar maiúsculas) e depois por ID. */
+    @Query("SELECT u FROM Usuario u ORDER BY LOWER(u.nome), u.id")
+    List<Usuario> listarOrdenados();
 
     long countByPerfilAndAtivoTrue(Perfil perfil);
 
