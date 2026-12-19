@@ -11,6 +11,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+
 import br.com.agrosafe.backend.auth.dto.UsuarioResponse;
 import br.com.agrosafe.backend.usuario.dto.UsuarioRequest;
 import br.com.agrosafe.backend.security.UsuarioAutenticado;
@@ -24,6 +27,12 @@ public class UsuarioController {
 
     public UsuarioController(UsuarioService service) {
         this.service = service;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasRole('GESTOR')")
+    public List<UsuarioResponse> listar() {
+        return service.listar();
     }
 
     @PostMapping
