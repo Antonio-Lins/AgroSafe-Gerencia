@@ -4,10 +4,11 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import UsuariosLista from '../pages/UsuariosLista.jsx';
-import { listarUsuarios } from '../services/usuarioService.js';
+import { atualizarUsuario, listarUsuarios } from '../services/usuarioService.js';
 
 vi.mock('../services/usuarioService.js', () => ({
     listarUsuarios: vi.fn(),
+    atualizarUsuario: vi.fn(),
 }));
 
 const usuarios = [
@@ -124,5 +125,130 @@ describe('UsuariosLista - US-32', () => {
         expect(await screen.findByText('Ana Souza')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         expect(listarUsuarios).toHaveBeenCalledTimes(2);
+    });
+});
+
+
+describe('UsuariosLista - US-30 (editar)', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    async function abrirEdicao(user, nome) {
+        await screen.findByText(nome);
+        await user.click(screen.getByRole('button', { name: `Editar usuário ${nome}` }));
+    }
+
+    it('oferece Editar só para usuários ativos', async () => {
+        listarUsuarios.mockResolvedValue({ ok: true, dados: usuarios });
+
+        renderizarTela();
+
+        await screen.findByText('Ana Souza');
+
+        expect(screen.getByRole('button', { name: 'Editar usuário Ana Souza' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Editar usuário Bruno Dias' })).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'Editar usuário Carla Reis' })
+        ).not.toBeInTheDocument();
+    });
+
+    it('abre a janela com os dados do usuário escolhido', async () => {
+        const user = userEvent.setup();
+        listarUsuarios.mockResolvedValue({ ok: true, dados: usuarios });
+
+        renderizarTela();
+        await abrirEdicao(user, 'Bruno Dias');
+
+        expect(screen.getByRole('heading', { name: 'Editar usuário' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Nome')).toHaveValue('Bruno Dias');
+        expect(screen.getByLabelText('E-mail')).toHaveValue('bruno@fazenda.com');
+        expect(screen.getByLabelText('Perfil')).toHaveValue('OPERADOR');
+    });
+
+    it('salva a alteração, fecha a janela e a listagem exibe os novos dados', async () => {
+        const user = userEvent.setup();
+        listarUsuarios
+            .mockResolvedValueOnce({ ok: true, dados: usuarios })
+            .mockResolvedValueOnce({
+                ok: true,
+                dados: [
+                    usuarios[0],
+                    { ...usuarios[1], nome: 'Bruno Souza', perfil: 'GESTOR' },
+                    usuarios[2],
+                ],
+            });
+        atualizarUsuario.mockResolvedValue({ ok: true, dados: {} });
+
+        renderizarTela();
+        await abrirEdicao(user, 'Bruno Dias');
+
+        await user.clear(screen.getByLabelText('Nome'));
+        await user.type(screen.getByLabelText('Nome'), 'Bruno Souza');
+        await user.selectOptions(screen.getByLabelText('Perfil'), 'GESTOR');
+        await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+        expect(atualizarUsuario).toHaveBeenCalledWith(2, {
+            nome: 'Bruno Souza',
+            email: 'bruno@fazenda.com',
+            perfil: 'GESTOR',
+        });
+
+        const linha = (await screen.findByText('Bruno Souza')).closest('tr');
+        expect(within(linha).getByText('Gestor')).toBeInTheDocument();
+        expect(screen.queryByText('Bruno Dias')).not.toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Editar usuário' })).not.toBeInTheDocument();
+        expect(screen.getByText('Usuário atualizado.')).toBeInTheDocument();
+        expect(listarUsuarios).toHaveBeenCalledTimes(2);
+    });
+
+    it('com e-mail em uso, mantém a janela aberta e não altera a listagem', async () => {
+        const user = userEvent.setup();
+        listarUsuarios.mockResolvedValue({ ok: true, dados: usuarios });
+        atualizarUsuario.mockResolvedValue({
+            ok: false,
+            status: 409,
+            mensagem: 'E-mail já está em uso.',
+            campos: {},
+        });
+
+        renderizarTela();
+        await abrirEdicao(user, 'Bruno Dias');
+
+        await user.clear(screen.getByLabelText('E-mail'));
+        await user.type(screen.getByLabelText('E-mail'), 'ana@fazenda.com');
+        await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+        expect(await screen.findByText('E-mail já está em uso.')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Editar usuário' })).toBeInTheDocument();
+        expect(listarUsuarios).toHaveBeenCalledTimes(1);
+    });
+
+    it('com campo obrigatório vazio, indica o campo e não chama a API', async () => {
+        const user = userEvent.setup();
+        listarUsuarios.mockResolvedValue({ ok: true, dados: usuarios });
+
+        renderizarTela();
+        await abrirEdicao(user, 'Bruno Dias');
+
+        await user.clear(screen.getByLabelText('Nome'));
+        await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+        expect(screen.getByText('O nome é obrigatório')).toBeInTheDocument();
+        expect(atualizarUsuario).not.toHaveBeenCalled();
+    });
+
+    it('cancelar fecha a janela e mantém os dados', async () => {
+        const user = userEvent.setup();
+        listarUsuarios.mockResolvedValue({ ok: true, dados: usuarios });
+
+        renderizarTela();
+        await abrirEdicao(user, 'Bruno Dias');
+
+        await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+        expect(screen.queryByRole('heading', { name: 'Editar usuário' })).not.toBeInTheDocument();
+        expect(screen.getByText('Bruno Dias')).toBeInTheDocument();
+        expect(atualizarUsuario).not.toHaveBeenCalled();
     });
 });

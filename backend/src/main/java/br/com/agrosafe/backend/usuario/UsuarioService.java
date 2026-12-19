@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Isolation;
 import br.com.agrosafe.backend.auth.dto.UsuarioResponse;
 import br.com.agrosafe.backend.shared.exception.BusinessException;
 import br.com.agrosafe.backend.shared.exception.ResourceNotFoundException;
+import br.com.agrosafe.backend.usuario.dto.UsuarioEdicaoRequest;
 import br.com.agrosafe.backend.usuario.dto.UsuarioRequest;
 import br.com.agrosafe.backend.security.UsuarioAutenticado;
 
@@ -44,7 +45,7 @@ public class UsuarioService {
     @Transactional
     public UsuarioResponse criar(UsuarioRequest request) {
         String email = request.email().strip().toLowerCase(Locale.ROOT);
-        
+
         if (usuarioRepository.existsByEmailIgnoreCase(email)) {
             throw new BusinessException("E-mail já está em uso.", HttpStatus.CONFLICT);
         }
@@ -56,6 +57,49 @@ public class UsuarioService {
                 Perfil.valueOf(request.perfil()));
 
         return UsuarioResponse.de(usuarioRepository.save(usuario));
+    }
+
+    /**
+     * US-30: edita nome, e-mail e perfil. Usa o mesmo bloqueio das demais
+     * operações administrativas e revalida o Gestor que executa a ação.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public UsuarioResponse editar(
+            Long id,
+            UsuarioEdicaoRequest request,
+            UsuarioAutenticado autenticado
+    ) {
+        Usuario executor = bloquearERevalidarGestor(autenticado);
+
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Usuário não encontrado."));
+
+        String nome = request.nome().strip();
+        String email = request.email().strip().toLowerCase(Locale.ROOT);
+        Perfil perfil = Perfil.valueOf(request.perfil());
+
+        // O e-mail é único entre todos (ativos e inativos); manter o próprio é permitido.
+        usuarioRepository.findByEmailIgnoreCase(email)
+                .filter(outro -> !outro.getId().equals(usuario.getId()))
+                .ifPresent(outro -> {
+                    throw new BusinessException(
+                            "E-mail já está em uso.",
+                            HttpStatus.CONFLICT);
+                });
+
+        // Impede o Gestor de rebaixar a si mesmo; assim sempre sobra um Gestor ativo.
+        if (perfil != usuario.getPerfil()
+                && usuario.getId().equals(executor.getId())) {
+            throw new BusinessException(
+                    "Não é possível alterar o próprio perfil.");
+        }
+
+        usuario.atualizar(nome, email, perfil);
+
+        return UsuarioResponse.de(
+                usuarioRepository.saveAndFlush(usuario));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

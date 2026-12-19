@@ -41,3 +41,25 @@
     background: #e7e9e4;
     color: var(--muted);
 }
+
+
+
+/* Edição de usuário (US-30): o <select> do modal segue o mesmo visual do cadastro */
+
+.modal select {
+    width: 100%;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+}
+
+.modal select:focus {
+    border-color: var(--green);
+}
+
+.modal select.bad {
+    border-color: var(--red);
+}
