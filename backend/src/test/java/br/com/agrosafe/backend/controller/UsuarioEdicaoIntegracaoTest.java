@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -298,6 +299,38 @@ class UsuarioEdicaoIntegracaoTest {
 
         mockMvc.perform(get("/talhoes").session(sessaoOperador))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Usuário inativo não pode ser editado")
+    void usuarioInativoNaoPodeSerEditado() throws Exception {
+        MockHttpSession sessao = logar(gestor);
+
+        mockMvc.perform(patch(
+                        "/usuarios/{id}/desativacao",
+                        operador.getId())
+                        .session(sessao))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/usuarios/{id}", operador.getId())
+                        .session(sessao)
+                        .contentType(APPLICATION_JSON)
+                        .content(json(
+                                "Nome Alterado",
+                                "novo.email@agrosafe.test",
+                                "GESTOR")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Não é possível editar um usuário inativo."));
+
+        Usuario salvo = buscar(operador.getId());
+
+        assertThat(salvo.getNome()).isEqualTo("Operador Teste");
+        assertThat(salvo.getEmail())
+                .isEqualTo("edicao.operador@agrosafe.test");
+        assertThat(salvo.getPerfil()).isEqualTo(Perfil.OPERADOR);
+        assertThat(salvo.isAtivo()).isFalse();
+        assertThat(salvo.getVersaoAutenticacao()).isEqualTo(1L);
     }
 
     private static String json(String nome, String email, String perfil) {
