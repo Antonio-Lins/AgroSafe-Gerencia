@@ -34,6 +34,12 @@ public class Usuario {
     @Column(nullable = false, length = 20)
     private Perfil perfil;
 
+    @Column(nullable = false)
+    private boolean ativo = true;
+
+    @Column(name = "versao_autenticacao", nullable = false)
+    private long versaoAutenticacao = 0L;
+
     protected Usuario() {
         // exigido pelo JPA
     }
@@ -43,6 +49,19 @@ public class Usuario {
         this.email = email;
         this.senhaHash = senhaHash;
         this.perfil = perfil;
+    }
+
+    public void desativar() {
+        if (!ativo) {
+            return;
+        }
+
+        this.ativo = false;
+        invalidarAutenticacao();
+    }
+
+    public void invalidarAutenticacao() {
+        this.versaoAutenticacao++;
     }
 
     public Long getId() {
@@ -63,5 +82,13 @@ public class Usuario {
 
     public Perfil getPerfil() {
         return perfil;
+    }
+
+    public boolean isAtivo() {
+        return ativo;
+    }
+
+    public long getVersaoAutenticacao() {
+        return versaoAutenticacao;
     }
 }

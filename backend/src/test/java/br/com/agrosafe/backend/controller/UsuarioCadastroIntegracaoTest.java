@@ -75,10 +75,14 @@ class UsuarioCadastroIntegracaoTest {
                 .andExpect(jsonPath("$.email").value("joao@fazenda.com"))
                 .andExpect(jsonPath("$.perfil").value("OPERADOR"))
                 .andExpect(jsonPath("$.senha").doesNotExist())
-                .andExpect(jsonPath("$.senhaHash").doesNotExist());
+                .andExpect(jsonPath("$.senhaHash").doesNotExist())
+                .andExpect(jsonPath("$.ativo").value(true))
+                .andExpect(jsonPath("$.versaoAutenticacao").doesNotExist());
 
         Usuario salvo = usuarioRepository.findByEmailIgnoreCase("joao@fazenda.com").orElseThrow();
         assertThat(salvo.getPerfil()).isEqualTo(Perfil.OPERADOR);
+        assertThat(salvo.isAtivo()).isTrue();
+        assertThat(salvo.getVersaoAutenticacao()).isZero();
         assertThat(salvo.getSenhaHash()).isNotEqualTo("Senha@123");
         assertThat(passwordEncoder.matches("Senha@123", salvo.getSenhaHash())).isTrue();
     }
