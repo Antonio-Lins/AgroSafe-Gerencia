@@ -76,6 +76,12 @@ public class UsuarioService {
                         new ResourceNotFoundException(
                                 "Usuário não encontrado."));
 
+        if (!usuario.isAtivo()) {
+            throw new BusinessException(
+                    "Não é possível editar um usuário inativo.",
+                    HttpStatus.CONFLICT);
+        }
+
         String nome = request.nome().strip();
         String email = request.email().strip().toLowerCase(Locale.ROOT);
         Perfil perfil = Perfil.valueOf(request.perfil());
