@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { listarUsuarios } from '../services/usuarioService.js';
+import Aviso from '../../../shared/components/Aviso.jsx';
+import UsuarioEditarModal from '../components/UsuarioEditarModal.jsx';
+import { atualizarUsuario, listarUsuarios } from '../services/usuarioService.js';
 
 import '../../../styles/componentes.css';
 import '../../../styles/usuarios.css';
@@ -11,13 +13,21 @@ const ROTULO_PERFIL = {
     OPERADOR: 'Operador',
 };
 
-/** US-32: lista de usuários (somente Gestor), ativos e inativos. */
+/** US-32: lista de usuários (somente Gestor), ativos e inativos. US-30: edição. */
 export default function UsuariosLista() {
     const navigate = useNavigate();
 
     const [usuarios, setUsuarios] = useState(null);
     const [carregando, setCarregando] = useState(true);
     const [erroCarga, setErroCarga] = useState('');
+
+    // US-30: usuário aberto na janela de edição (null = fechada)
+    const [editando, setEditando] = useState(null);
+    const [aviso, setAviso] = useState(null);
+
+    const mostrarAviso = (texto, erro = false) =>
+        setAviso({ id: Date.now(), texto, erro });
+    const fecharAviso = useCallback(() => setAviso(null), []);
 
     const carregar = useCallback(async () => {
         setCarregando(true);
@@ -37,6 +47,18 @@ export default function UsuariosLista() {
     useEffect(() => {
         carregar();
     }, [carregar]);
+
+    async function salvarEdicao(dados) {
+        const resultado = await atualizarUsuario(editando.id, dados);
+
+        if (resultado.ok) {
+            setEditando(null);
+            mostrarAviso('Usuário atualizado.');
+            await carregar();
+        }
+
+        return resultado;
+    }
 
     const total = usuarios?.length ?? 0;
 
@@ -78,13 +100,13 @@ export default function UsuariosLista() {
                 </div>
             )}
 
-            {carregando && (
+            {carregando && !usuarios && (
                 <p className="sub" role="status">
                     Carregando usuários...
                 </p>
             )}
 
-            {!carregando && usuarios && (
+            {usuarios && (
                 <div className="card">
                     {total === 0 ? (
                         <div className="vazio">
@@ -98,6 +120,7 @@ export default function UsuariosLista() {
                                 <th>E-mail</th>
                                 <th>Perfil</th>
                                 <th>Situação</th>
+                                <th></th>
                             </tr>
                             </thead>
 
@@ -116,6 +139,18 @@ export default function UsuariosLista() {
                                             {usuario.ativo ? 'Ativo' : 'Inativo'}
                                         </span>
                                     </td>
+                                    <td className="acoes">
+                                        {usuario.ativo && (
+                                            <button
+                                                type="button"
+                                                className="btn ghost sm"
+                                                aria-label={`Editar usuário ${usuario.nome}`}
+                                                onClick={() => setEditando(usuario)}
+                                            >
+                                                Editar
+                                            </button>
+                                        )}
+                                    </td>
                                 </tr>
                             ))}
                             </tbody>
@@ -123,6 +158,16 @@ export default function UsuariosLista() {
                     )}
                 </div>
             )}
+
+            {editando && (
+                <UsuarioEditarModal
+                    usuario={editando}
+                    aoSalvar={salvarEdicao}
+                    aoFechar={() => setEditando(null)}
+                />
+            )}
+
+            <Aviso aviso={aviso} aoFechar={fecharAviso} />
         </section>
     );
 }
