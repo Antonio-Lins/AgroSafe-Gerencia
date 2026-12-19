@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 
 import Aviso from '../../../shared/components/Aviso.jsx';
 import UsuarioEditarModal from '../components/UsuarioEditarModal.jsx';
-import { atualizarUsuario, listarUsuarios } from '../services/usuarioService.js';
+import { atualizarUsuario, listarUsuarios, desativarUsuario } from '../services/usuarioService.js';
+import { useAuth } from '../../auth/AuthContext.jsx';
+import UsuarioDesativarModal from '../components/UsuarioDesativarModal.jsx';
 
 import '../../../styles/componentes.css';
 import '../../../styles/usuarios.css';
@@ -17,12 +19,16 @@ const ROTULO_PERFIL = {
 export default function UsuariosLista() {
     const navigate = useNavigate();
 
+    const { usuario: usuarioLogado } = useAuth();
+
     const [usuarios, setUsuarios] = useState(null);
     const [carregando, setCarregando] = useState(true);
     const [erroCarga, setErroCarga] = useState('');
 
     // US-30: usuário aberto na janela de edição (null = fechada)
     const [editando, setEditando] = useState(null);
+    // US-31: usuário selecionado para desativação.
+    const [desativando, setDesativando] = useState(null);
     const [aviso, setAviso] = useState(null);
 
     const mostrarAviso = (texto, erro = false) =>
@@ -54,6 +60,29 @@ export default function UsuariosLista() {
         if (resultado.ok) {
             setEditando(null);
             mostrarAviso('Usuário atualizado.');
+            await carregar();
+        }
+
+        return resultado;
+    }
+
+    async function confirmarDesativacao() {
+        const resultado = await desativarUsuario(desativando.id);
+
+        if (resultado.ok) {
+            // Atualiza imediatamente a situação na listagem.
+            setUsuarios((atuais) =>
+                atuais.map((usuario) =>
+                    usuario.id === resultado.dados.id
+                        ? resultado.dados
+                        : usuario
+                )
+            );
+
+            setDesativando(null);
+            mostrarAviso('Usuário desativado com sucesso.');
+
+            // Sincroniza a listagem com o servidor.
             await carregar();
         }
 
@@ -150,6 +179,20 @@ export default function UsuariosLista() {
                                                 Editar
                                             </button>
                                         )}
+
+                                        {usuario.ativo
+                                            && usuarioLogado?.perfil === 'GESTOR'
+                                            && usuarioLogado.id != null
+                                            && usuario.id !== usuarioLogado.id && (
+                                                <button
+                                                    type="button"
+                                                    className="btn danger sm"
+                                                    aria-label={`Desativar usuário ${usuario.nome}`}
+                                                    onClick={() => setDesativando(usuario)}
+                                                >
+                                                    Desativar
+                                                </button>
+                                            )}
                                     </td>
                                 </tr>
                             ))}
@@ -164,6 +207,14 @@ export default function UsuariosLista() {
                     usuario={editando}
                     aoSalvar={salvarEdicao}
                     aoFechar={() => setEditando(null)}
+                />
+            )}
+
+            {desativando && (
+                <UsuarioDesativarModal
+                    usuario={desativando}
+                    aoConfirmar={confirmarDesativacao}
+                    aoFechar={() => setDesativando(null)}
                 />
             )}
 

@@ -9,6 +9,18 @@ import { atualizarUsuario, listarUsuarios } from '../services/usuarioService.js'
 vi.mock('../services/usuarioService.js', () => ({
     listarUsuarios: vi.fn(),
     atualizarUsuario: vi.fn(),
+    desativarUsuario: vi.fn(),
+}));
+
+vi.mock('../../auth/AuthContext.jsx', () => ({
+    useAuth: () => ({
+        usuario: {
+            id: 1,
+            nome: 'Ana Souza',
+            perfil: 'GESTOR',
+            ativo: true,
+        },
+    }),
 }));
 
 const usuarios = [
