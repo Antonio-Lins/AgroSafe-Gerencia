@@ -65,3 +65,42 @@ export async function listarUsuarios() {
         };
     }
 }
+
+
+/**
+ * US-30: edita nome, e-mail e perfil de um usuário (somente Gestor)
+ * Resultado: { ok: true, dados } ou { ok: false, status, mensagem, campos }.
+ * Erros esperados:
+ *  - 400: campo obrigatório vazio ou inválido (detalhe em "campos")
+ *  - 403: sem permissão (perfil Operador)
+ *  - 404: usuário não encontrado
+ *  - 409: e-mail já em uso
+ *  - 422: regra de negócio (ex.: Gestor alterando o próprio perfil)
+ */
+export async function atualizarUsuario(id, usuario) {
+    let resposta;
+
+    try {
+        resposta = await apiFetch(`/usuarios/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(usuario),
+        });
+    } catch {
+        return { ok: false, ...ERRO_DE_REDE };
+    }
+
+    if (!resposta.ok) {
+        return { ok: false, ...(await extrairErro(resposta)) };
+    }
+
+    try {
+        return { ok: true, dados: await resposta.json() };
+    } catch {
+        return {
+            ok: false,
+            status: resposta.status,
+            mensagem: 'A resposta do servidor é inválida.',
+            campos: {},
+        };
+    }
+}
