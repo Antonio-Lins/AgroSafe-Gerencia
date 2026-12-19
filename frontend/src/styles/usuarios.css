@@ -33,3 +33,11 @@
     justify-content: flex-end;
     gap: 0.75rem;
 }
+
+
+/* Listagem de usuários (US-32) */
+
+.badge.inativo {
+    background: #e7e9e4;
+    color: var(--muted);
+}
