@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { apiFetch } from '../../../shared/services/api.js';
-import { criarUsuario } from '../services/usuarioService.js';
+import { criarUsuario, listarUsuarios } from '../services/usuarioService.js';
 
 vi.mock('../../../shared/services/api.js', () => ({
     apiFetch: vi.fn(),
@@ -90,5 +90,59 @@ describe('usuarioService - US-29', () => {
         expect(resultado.ok).toBe(false);
         expect(resultado.status).toBe(0);
         expect(resultado.mensagem).toContain('Não foi possível conectar');
+    });
+});
+
+
+describe('usuarioService - US-32 (listar)', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    it('busca a lista no endpoint de usuários', async () => {
+        const lista = [
+            { id: 1, nome: 'Ana', email: 'ana@fazenda.com', perfil: 'GESTOR', ativo: true },
+        ];
+        apiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => lista });
+
+        const resultado = await listarUsuarios();
+
+        expect(apiFetch).toHaveBeenCalledWith('/usuarios');
+        expect(resultado).toEqual({ ok: true, dados: lista });
+    });
+
+    it('retorna a mensagem de acesso negado (403)', async () => {
+        apiFetch.mockResolvedValue({ ok: false, status: 403, json: async () => ({}) });
+
+        const resultado = await listarUsuarios();
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.status).toBe(403);
+        expect(resultado.mensagem).toBe('Você não tem permissão para fazer isso.');
+    });
+
+    it('retorna erro de rede quando a API não responde', async () => {
+        apiFetch.mockRejectedValue(new Error('falha'));
+
+        const resultado = await listarUsuarios();
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.status).toBe(0);
+        expect(resultado.mensagem).toBe('Não foi possível conectar ao servidor. Tente novamente.');
+    });
+
+    it('retorna erro quando o corpo da resposta é inválido', async () => {
+        apiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => {
+                throw new Error('json inválido');
+            },
+        });
+
+        const resultado = await listarUsuarios();
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.mensagem).toBe('A resposta do servidor é inválida.');
     });
 });
