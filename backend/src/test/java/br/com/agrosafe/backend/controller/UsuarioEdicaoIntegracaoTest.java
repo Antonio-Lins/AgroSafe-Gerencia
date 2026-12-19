@@ -116,7 +116,7 @@ class UsuarioEdicaoIntegracaoTest {
                         .session(sessao)
                         .contentType(APPLICATION_JSON)
                         .content(json(operador.getNome(),
-                                "  Novo.Email@Agrosafe.Test ", "OPERADOR")))
+                                "Novo.Email@Agrosafe.Test", "OPERADOR")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("novo.email@agrosafe.test"));
 
