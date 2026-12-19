@@ -128,7 +128,7 @@ jobs:
       - name: Testar migracoes Flyway, esquema JPA e rollback
         env:
           DB_PASSWORD: agrosafe_ci_test
-        run: ./mvnw -B -Dtest=FlywayMigrationIT,AplicacaoRollbackIT test
+        run: ./mvnw -B -Dtest=FlywayMigrationIT,AplicacaoRollbackIT,UsuarioConcorrenciaIT test
 
       - name: Publicar resultados PostgreSQL
         if: always()
