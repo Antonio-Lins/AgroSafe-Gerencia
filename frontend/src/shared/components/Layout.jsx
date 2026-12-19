@@ -10,7 +10,7 @@ const ITENS_MENU = [
   { to: '/talhoes', rotulo: 'Talhões' },
   { to: '/defensivos', rotulo: 'Defensivos' },
   { to: '/aplicacoes/nova', rotulo: 'Registrar aplicação' },
-  { to: '/gestao/usuarios', rotulo: 'Usuários', somenteGestor: true },,
+  { to: '/gestao/usuarios', rotulo: 'Usuários', somenteGestor: true },
 ];
 
 export default function Layout() {
