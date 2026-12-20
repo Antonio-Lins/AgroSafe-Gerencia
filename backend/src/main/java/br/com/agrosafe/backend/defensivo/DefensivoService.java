@@ -7,6 +7,7 @@ import br.com.agrosafe.backend.shared.exception.ResourceNotFoundException;
 import br.com.agrosafe.backend.aplicacao.AplicacaoRepository;
 
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +61,15 @@ public class DefensivoService {
                     + defensivo.getNomeComercial()
                     + "\": há aplicações registradas e o histórico deve ser preservado.");
         }
-        defensivoRepository.delete(defensivo);
+        try {
+            defensivoRepository.delete(defensivo);
+            // Força o DELETE agora
+            defensivoRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new BusinessException("Não é possível excluir o defensivo \""
+                    + defensivo.getNomeComercial()
+                    + "\": há aplicações registradas e o histórico deve ser preservado.");
+        }
     }
 
     private Defensivo buscarEntidade(Long id) {
