@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { apiFetch } from '../../../shared/services/api.js';
-import { atualizarUsuario, criarUsuario, listarUsuarios } from '../services/usuarioService.js';
+import { atualizarUsuario, criarUsuario, listarUsuarios, desativarUsuario } from '../services/usuarioService.js';
 
 vi.mock('../../../shared/services/api.js', () => ({
     apiFetch: vi.fn(),
@@ -235,5 +235,121 @@ describe('usuarioService - US-30 (editar)', () => {
 
         expect(resultado.ok).toBe(false);
         expect(resultado.mensagem).toBe('A resposta do servidor é inválida.');
+    });
+});
+
+describe('usuarioService - US-31 (desativar)', () => {
+    const usuarioInativo = {
+        id: 7,
+        nome: 'João Silva',
+        email: 'joao@fazenda.com',
+        perfil: 'OPERADOR',
+        ativo: false,
+    };
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    it('envia PATCH ao endpoint de desativação sem corpo', async () => {
+        apiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => usuarioInativo,
+        });
+
+        const resultado = await desativarUsuario(7);
+
+        expect(apiFetch).toHaveBeenCalledWith(
+            '/usuarios/7/desativacao',
+            { method: 'PATCH' }
+        );
+
+        expect(resultado).toEqual({
+            ok: true,
+            dados: usuarioInativo,
+        });
+    });
+
+    it.each([
+        [401, undefined, 'Sua sessão expirou. Entre novamente.'],
+        [403, undefined, 'Você não tem permissão para fazer isso.'],
+        [404, 'Usuário não encontrado.', 'Usuário não encontrado.'],
+        [
+            409,
+            'Não é possível desativar o próprio usuário.',
+            'Não é possível desativar o próprio usuário.',
+        ],
+    ])('trata corretamente a resposta HTTP %i', async (
+        status,
+        detail,
+        mensagem
+    ) => {
+        apiFetch.mockResolvedValue({
+            ok: false,
+            status,
+            json: async () => ({ detail }),
+        });
+
+        const resultado = await desativarUsuario(7);
+
+        expect(resultado).toEqual({
+            ok: false,
+            status,
+            mensagem,
+            campos: {},
+        });
+    });
+
+    it('trata falha de conexão com o servidor', async () => {
+        apiFetch.mockRejectedValue(
+            new Error('Falha de conexão')
+        );
+
+        const resultado = await desativarUsuario(7);
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.status).toBe(0);
+        expect(resultado.mensagem).toBe(
+            'Não foi possível conectar ao servidor. Tente novamente.'
+        );
+    });
+
+    it('retorna erro quando o corpo não contém JSON válido', async () => {
+        apiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => {
+                throw new Error('JSON inválido');
+            },
+        });
+
+        const resultado = await desativarUsuario(7);
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.mensagem).toBe(
+            'A resposta do servidor é inválida.'
+        );
+    });
+
+    it.each([
+        null,
+        { id: 8, ativo: false },
+        { id: 7, ativo: true },
+    ])('recusa uma resposta de desativação inconsistente: %j', async (
+        dados
+    ) => {
+        apiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => dados,
+        });
+
+        const resultado = await desativarUsuario(7);
+
+        expect(resultado.ok).toBe(false);
+        expect(resultado.mensagem).toBe(
+            'A resposta do servidor é inválida.'
+        );
     });
 });

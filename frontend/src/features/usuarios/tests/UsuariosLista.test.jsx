@@ -1,14 +1,26 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import UsuariosLista from '../pages/UsuariosLista.jsx';
-import { atualizarUsuario, listarUsuarios } from '../services/usuarioService.js';
+import { atualizarUsuario, listarUsuarios, desativarUsuario } from '../services/usuarioService.js';
 
 vi.mock('../services/usuarioService.js', () => ({
     listarUsuarios: vi.fn(),
     atualizarUsuario: vi.fn(),
+    desativarUsuario: vi.fn(),
+}));
+
+vi.mock('../../auth/AuthContext.jsx', () => ({
+    useAuth: () => ({
+        usuario: {
+            id: 1,
+            nome: 'Ana Souza',
+            perfil: 'GESTOR',
+            ativo: true,
+        },
+    }),
 }));
 
 const usuarios = [
@@ -250,5 +262,325 @@ describe('UsuariosLista - US-30 (editar)', () => {
         expect(screen.queryByRole('heading', { name: 'Editar usuário' })).not.toBeInTheDocument();
         expect(screen.getByText('Bruno Dias')).toBeInTheDocument();
         expect(atualizarUsuario).not.toHaveBeenCalled();
+    });
+});
+
+describe('UsuariosLista - US-31 (desativar)', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    async function abrirDesativacao(user, nome = 'Bruno Dias') {
+        await screen.findByText(nome);
+
+        await user.click(
+            screen.getByRole('button', {
+                name: `Desativar usuário ${nome}`,
+            })
+        );
+
+        return screen.findByRole('dialog');
+    }
+
+    it('oferece desativação apenas para outros usuários ativos', async () => {
+        listarUsuarios.mockResolvedValue({
+            ok: true,
+            dados: [
+                ...usuarios,
+                {
+                    id: 4,
+                    nome: 'Daniel Costa',
+                    email: 'daniel@fazenda.com',
+                    perfil: 'GESTOR',
+                    ativo: true,
+                },
+            ],
+        });
+
+        renderizarTela();
+
+        await screen.findByText('Ana Souza');
+
+        // Próprio Gestor.
+        expect(screen.queryByRole('button', {
+            name: 'Desativar usuário Ana Souza',
+        })).not.toBeInTheDocument();
+
+        // Operador ativo.
+        expect(screen.getByRole('button', {
+            name: 'Desativar usuário Bruno Dias',
+        })).toBeInTheDocument();
+
+        // Usuário inativo.
+        expect(screen.queryByRole('button', {
+            name: 'Desativar usuário Carla Reis',
+        })).not.toBeInTheDocument();
+
+        // Outro Gestor ativo.
+        expect(screen.getByRole('button', {
+            name: 'Desativar usuário Daniel Costa',
+        })).toBeInTheDocument();
+    });
+
+    it('cancelar a confirmação não desativa o usuário', async () => {
+        const user = userEvent.setup();
+
+        listarUsuarios.mockResolvedValue({
+            ok: true,
+            dados: usuarios,
+        });
+
+        renderizarTela();
+
+        const modal = await abrirDesativacao(user);
+
+        expect(within(modal).getByRole('heading', {
+            name: 'Desativar usuário?',
+        })).toBeInTheDocument();
+
+        expect(within(modal).getByText('Bruno Dias'))
+            .toBeInTheDocument();
+
+        expect(within(modal).getByText(
+            /registros históricos serão preservados/i
+        )).toBeInTheDocument();
+
+        await user.click(
+            within(modal).getByRole('button', {
+                name: 'Cancelar',
+            })
+        );
+
+        expect(screen.queryByRole('dialog'))
+            .not.toBeInTheDocument();
+
+        expect(desativarUsuario).not.toHaveBeenCalled();
+
+        const linha = screen.getByText('Bruno Dias').closest('tr');
+
+        expect(within(linha).getByText('Ativo'))
+            .toBeInTheDocument();
+    });
+
+    it('confirma a desativação e atualiza a listagem', async () => {
+        const user = userEvent.setup();
+
+        const usuarioInativo = {
+            ...usuarios[1],
+            ativo: false,
+        };
+
+        listarUsuarios
+            .mockResolvedValueOnce({
+                ok: true,
+                dados: usuarios,
+            })
+            .mockResolvedValueOnce({
+                ok: true,
+                dados: [
+                    usuarios[0],
+                    usuarioInativo,
+                    usuarios[2],
+                ],
+            });
+
+        desativarUsuario.mockResolvedValue({
+            ok: true,
+            dados: usuarioInativo,
+        });
+
+        renderizarTela();
+
+        const modal = await abrirDesativacao(user);
+
+        await user.click(
+            within(modal).getByRole('button', {
+                name: 'Desativar',
+            })
+        );
+
+        expect(desativarUsuario).toHaveBeenCalledWith(2);
+        expect(desativarUsuario).toHaveBeenCalledTimes(1);
+
+        expect(await screen.findByText(
+            'Usuário desativado com sucesso.'
+        )).toBeInTheDocument();
+
+        const linha = screen.getByText('Bruno Dias').closest('tr');
+
+        expect(within(linha).getByText('Inativo'))
+            .toBeInTheDocument();
+
+        expect(within(linha).queryByRole('button'))
+            .not.toBeInTheDocument();
+
+        expect(screen.queryByRole('dialog'))
+            .not.toBeInTheDocument();
+
+        expect(screen.getByText('3 usuários cadastrados'))
+            .toBeInTheDocument();
+
+        expect(listarUsuarios).toHaveBeenCalledTimes(2);
+    });
+
+    it('mantém a situação inativa mesmo se a recarga falhar', async () => {
+        const user = userEvent.setup();
+
+        listarUsuarios
+            .mockResolvedValueOnce({
+                ok: true,
+                dados: usuarios,
+            })
+            .mockResolvedValueOnce({
+                ok: false,
+                status: 0,
+                mensagem: 'Falha ao atualizar a listagem.',
+                campos: {},
+            });
+
+        desativarUsuario.mockResolvedValue({
+            ok: true,
+            dados: {
+                ...usuarios[1],
+                ativo: false,
+            },
+        });
+
+        renderizarTela();
+
+        const modal = await abrirDesativacao(user);
+
+        await user.click(
+            within(modal).getByRole('button', {
+                name: 'Desativar',
+            })
+        );
+
+        expect(await screen.findByRole('alert'))
+            .toHaveTextContent('Falha ao atualizar a listagem.');
+
+        const linha = screen.getByText('Bruno Dias').closest('tr');
+
+        expect(within(linha).getByText('Inativo'))
+            .toBeInTheDocument();
+
+        expect(within(linha).queryByRole('button'))
+            .not.toBeInTheDocument();
+
+        expect(screen.getByRole('button', {
+            name: 'Tentar novamente',
+        })).toBeInTheDocument();
+    });
+
+    it.each([
+        [
+            409,
+            'Não é possível desativar o último Gestor ativo.',
+        ],
+        [
+            0,
+            'Não foi possível conectar ao servidor. Tente novamente.',
+        ],
+    ])('mantém o modal aberto após uma falha de status %i', async (
+        status,
+        mensagem
+    ) => {
+        const user = userEvent.setup();
+
+        listarUsuarios.mockResolvedValue({
+            ok: true,
+            dados: usuarios,
+        });
+
+        desativarUsuario.mockResolvedValue({
+            ok: false,
+            status,
+            mensagem,
+            campos: {},
+        });
+
+        renderizarTela();
+
+        const modal = await abrirDesativacao(user);
+
+        await user.click(
+            within(modal).getByRole('button', {
+                name: 'Desativar',
+            })
+        );
+
+        expect(await within(modal).findByRole('alert'))
+            .toHaveTextContent(mensagem);
+
+        expect(modal).toBeInTheDocument();
+
+        expect(within(modal).getByRole('button', {
+            name: 'Desativar',
+        })).toBeEnabled();
+
+        expect(listarUsuarios).toHaveBeenCalledTimes(1);
+
+        const linha = screen.getByText('Bruno Dias', {
+            selector: 'td',
+        }).closest('tr');
+
+        expect(within(linha).getByText('Ativo'))
+            .toBeInTheDocument();
+    });
+
+    it('impede confirmações repetidas enquanto a requisição está pendente', async () => {
+        const user = userEvent.setup();
+
+        listarUsuarios.mockResolvedValue({
+            ok: true,
+            dados: usuarios,
+        });
+
+        let resolver;
+
+        desativarUsuario.mockReturnValue(
+            new Promise((resolve) => {
+                resolver = resolve;
+            })
+        );
+
+        renderizarTela();
+
+        const modal = await abrirDesativacao(user);
+
+        await user.click(
+            within(modal).getByRole('button', {
+                name: 'Desativar',
+            })
+        );
+
+        const botao = within(modal).getByRole('button', {
+            name: 'Desativando...',
+        });
+
+        expect(botao).toBeDisabled();
+
+        expect(within(modal).getByRole('button', {
+            name: 'Cancelar',
+        })).toBeDisabled();
+
+        await user.click(botao);
+
+        expect(desativarUsuario).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+            resolver({
+                ok: false,
+                status: 500,
+                mensagem: 'Falha no servidor.',
+                campos: {},
+            });
+        });
+
+        await waitFor(() => {
+            expect(within(modal).getByRole('button', {
+                name: 'Desativar',
+            })).toBeEnabled();
+        });
     });
 });

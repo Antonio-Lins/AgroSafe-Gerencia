@@ -104,3 +104,41 @@ export async function atualizarUsuario(id, usuario) {
         };
     }
 }
+
+/**
+ * US-31: desativa um usuário sem excluir seu cadastro.
+ * Resultado: { ok: true, dados } ou
+ * { ok: false, status, mensagem, campos }.
+ */
+export async function desativarUsuario(id) {
+    let resposta;
+
+    try {
+        resposta = await apiFetch(`/usuarios/${id}/desativacao`, {
+            method: 'PATCH',
+        });
+    } catch {
+        return { ok: false, ...ERRO_DE_REDE };
+    }
+
+    if (!resposta.ok) {
+        return { ok: false, ...(await extrairErro(resposta)) };
+    }
+
+    try {
+        const dados = await resposta.json();
+
+        if (dados?.id !== id || dados.ativo !== false) {
+            throw new Error('Resposta inválida');
+        }
+
+        return { ok: true, dados };
+    } catch {
+        return {
+            ok: false,
+            status: resposta.status,
+            mensagem: 'A resposta do servidor é inválida.',
+            campos: {},
+        };
+    }
+}

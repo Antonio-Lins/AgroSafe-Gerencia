@@ -207,3 +207,47 @@ ao dia de execução, considerando o fuso America/Fortaleza.
 - 6 novos cenários classificados como smoke.
 - 63 cenários E2E acumulados.
 - 20 cenários smoke acumulados.
+
+## US-31 — Desativação de usuários
+
+A US-31 foi implementada por meio da desativação lógica de usuários,
+em substituição à exclusão física, garantindo a preservação dos
+registros e do histórico de rastreabilidade.
+
+### Automação E2E
+
+- Feature: `frontend/cypress/e2e/desativacao-usuario.feature`.
+- Step definitions: `frontend/cypress/support/step_definitions/desativacao-usuarios.js`.
+- Quantidade: 8 cenários.
+- Release: 3.
+- Sprint: 5.
+
+### Regras verificadas
+
+A cobertura de testes da US contempla:
+
+- Desativação de usuários por um Gestor autorizado.
+- Atualização da situação do usuário na listagem.
+- Confirmação da operação de desativação.
+- Impedimento da autodesativação.
+- Restrições de acesso para usuários não autorizados.
+- Impedimento de autenticação de usuários inativos.
+- Invalidação de sessões anteriormente autenticadas.
+- Preservação do histórico e dos registros associados aos usuários.
+- Proteção contra operações administrativas concorrentes.
+
+Essas regras são verificadas de forma complementar pelos testes
+automatizados de frontend, backend, PostgreSQL e E2E.
+
+### Execução isolada
+
+Na pasta `frontend`:
+
+    npm run e2e:run -- --spec "cypress/e2e/desativacao-usuario.feature"
+
+### Validação
+
+- Cenários E2E executados com sucesso.
+- Suíte completa de regressão E2E aprovada.
+- Suíte smoke aprovada.
+- Testes executados com frontend e backend reais.

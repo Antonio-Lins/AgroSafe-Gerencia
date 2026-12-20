@@ -63,8 +63,9 @@ export default function UsuarioEditarModal({ usuario, aoSalvar, aoFechar }) {
                 return;
             }
 
-            // 409: o único conflito possível na edição é o e-mail já em uso
-            if (resultado.status === 409) {
+            // O conflito de e-mail é exibido no campo correspondente.
+            if (resultado.status === 409
+                && resultado.mensagem === 'E-mail já está em uso.') {
                 setErros({ email: resultado.mensagem });
                 return;
             }

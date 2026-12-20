@@ -147,4 +147,27 @@ describe('UsuarioEditarModal - US-30', () => {
         expect(aoFechar).toHaveBeenCalled();
         expect(aoSalvar).not.toHaveBeenCalled();
     });
+
+    it('exibe conflito de usuário inativo como erro geral', async () => {
+        const user = userEvent.setup();
+
+        renderizar(
+            vi.fn().mockResolvedValue({
+                ok: false,
+                status: 409,
+                mensagem: 'Não é possível editar um usuário inativo.',
+                campos: {},
+            })
+        );
+
+        await salvar(user);
+
+        expect(await screen.findByRole('alert'))
+            .toHaveTextContent(
+                'Não é possível editar um usuário inativo.'
+            );
+
+        expect(screen.getByLabelText('E-mail'))
+            .not.toHaveClass('bad');
+    });
 });
