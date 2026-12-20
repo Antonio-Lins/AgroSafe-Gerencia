@@ -10,6 +10,7 @@ import br.com.agrosafe.backend.colheita.ColheitaRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,7 +91,17 @@ public class TalhaoService {
             );
         }
 
-        talhaoRepository.delete(talhao);
+        try {
+            talhaoRepository.delete(talhao);
+            // Força o DELETE agora
+            talhaoRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new BusinessException(
+                    "Não é possível excluir o talhão \""
+                            + talhao.getCodigo()
+                            + "\": há registros no histórico "
+                            + "e o histórico deve ser preservado.");
+        }
     }
 
     private Talhao buscarEntidade(Long id) {

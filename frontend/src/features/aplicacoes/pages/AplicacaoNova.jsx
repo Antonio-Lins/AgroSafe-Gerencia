@@ -1,23 +1,13 @@
-
-import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { listarTalhoes } from '../../talhoes/services/talhaoService.js';
 import { listarDefensivos } from '../../defensivos/services/defensivoService.js';
 import { registrarAplicacao } from '../services/aplicacaoService.js';
+import { dataLocalHoje } from '../../../shared/services/datas.js';
 
 import '../../../styles/componentes.css';
 import '../../../styles/aplicacoes.css';
-
-function dataLocalHoje() {
-    const hoje = new Date();
-
-    const ano = hoje.getFullYear();
-    const mes = String(hoje.getMonth() + 1).padStart(2, '0');
-    const dia = String(hoje.getDate()).padStart(2, '0');
-
-    return `${ano}-${mes}-${dia}`;
-}
 
 function formatarData(data) {
     if (!data) return 'Não definida';
@@ -43,6 +33,8 @@ export default function AplicacaoNova() {
     const [erroGeral, setErroGeral] = useState('');
     const [salvando, setSalvando] = useState(false);
     const [resultadoRegistro, setResultadoRegistro] = useState(null);
+
+    const defensivoRef = useRef(null);
 
     const carregarDados = useCallback(async () => {
         setCarregando(true);
@@ -79,6 +71,19 @@ export default function AplicacaoNova() {
         setTalhaoId(talhaoInicial);
         setResultadoRegistro(null);
     }, [talhaoInicial]);
+
+    // D9: quando o talhão já veio escolhido pelo atalho do painel, o foco vai direto
+    // para o defensivo, que é a única escolha que falta.
+    const focarDefensivo =
+        !carregando
+        && !erroCarga
+        && talhoes.some((t) => String(t.id) === talhaoInicial);
+
+    useEffect(() => {
+        if (focarDefensivo) {
+            defensivoRef.current?.focus();
+        }
+    }, [focarDefensivo]);
 
     function validar() {
         const novosErros = {};
@@ -238,6 +243,7 @@ export default function AplicacaoNova() {
 
                             <select
                                 id="aplicacao-defensivo"
+                                ref={defensivoRef}
                                 value={defensivoId}
                                 className={erros.defensivoId ? 'bad' : ''}
                                 onChange={(e) => {
@@ -309,6 +315,10 @@ export default function AplicacaoNova() {
                                         ? 'Registrando...'
                                         : 'Registrar aplicação'}
                                 </button>
+
+                                <Link to="/" className="btn ghost">
+                                    Voltar ao painel
+                                </Link>
                             </div>
                         </form>
                     </div>
