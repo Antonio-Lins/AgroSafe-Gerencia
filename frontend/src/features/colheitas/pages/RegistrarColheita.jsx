@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
     useNavigate,
@@ -13,6 +13,8 @@ import {
     registrarColheita,
 } from '../services/colheitaService.js';
 
+import { dataLocalHoje } from '../../../shared/services/datas.js';
+
 import '../../../styles/colheita.css';
 
 export default function RegistrarColheita() {
@@ -25,7 +27,8 @@ export default function RegistrarColheita() {
         searchParams.get('talhaoId') || ''
     );
 
-    const [dataColheita, setDataColheita] = useState('');
+    // D9: a data já vem preenchida com hoje; o Operador só altera se for outro dia.
+    const [dataColheita, setDataColheita] = useState(dataLocalHoje);
     const [quantidade, setQuantidade] = useState('');
 
     const [carregando, setCarregando] = useState(true);
@@ -37,6 +40,8 @@ export default function RegistrarColheita() {
 
     const [errosCampos, setErrosCampos] = useState({});
     const [tentativa, setTentativa] = useState(0);
+
+    const quantidadeRef = useRef(null);
 
     useEffect(() => {
         let ativo = true;
@@ -92,6 +97,21 @@ export default function RegistrarColheita() {
 
     const emQuarentena =
         talhaoSelecionado?.estado === 'EM_QUARENTENA';
+
+    // D9: com o talhão livre já escolhido pelo atalho do painel, o foco vai direto
+    // para a quantidade, que é o único dado que falta digitar.
+    const focarQuantidade =
+        !carregando
+        && !erroCarga
+        && Boolean(searchParams.get('talhaoId'))
+        && Boolean(talhaoSelecionado)
+        && !emQuarentena;
+
+    useEffect(() => {
+        if (focarQuantidade) {
+            quantidadeRef.current?.focus();
+        }
+    }, [focarQuantidade]);
 
     function formatarData(data) {
         return data ? data.split('-').reverse().join('/') : '';
@@ -150,7 +170,7 @@ export default function RegistrarColheita() {
             if (resultado.ok) {
                 setSucesso('Colheita registrada com sucesso!');
                 setQuantidade('');
-                setDataColheita('');
+                setDataColheita(dataLocalHoje());
                 setErrosCampos({});
             } else {
                 setErro(
@@ -301,6 +321,7 @@ export default function RegistrarColheita() {
 
                     <input
                         id="quantidade"
+                        ref={quantidadeRef}
                         type="number"
                         inputMode="decimal"
                         step="any"
