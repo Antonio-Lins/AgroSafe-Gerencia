@@ -200,6 +200,13 @@ describe('RegistrarColheita - UI03', () => {
         renderizarTela();
 
         await screen.findByLabelText('Talhão');
+
+        // A data vem preenchida com hoje (D9); aqui ela é apagada de propósito.
+        fireEvent.change(
+            screen.getByLabelText('Data da colheita'),
+            { target: { value: '' } }
+        );
+
         await confirmarRegistro();
 
         expect(
