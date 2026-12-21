@@ -340,6 +340,116 @@ void falhaNaPrimeiraAplicacaoPreservaTalhaoSemLiberacao() {
                 .isEqualTo(liberacaoA);
     }
 
+// ---------------------------------------------------------
+// RD02-04: Rollback no cancelamento da última aplicação
+// ---------------------------------------------------------
+
+@Test
+@DisplayName("RD02-04: Falha no cancelamento da última aplicação preserva a liberação")
+void falhaAoCancelarUltimaAplicacaoPreservaLiberacao() {
+
+    // Registra uma única aplicação no talhão.
+    Long aplicacaoId = registrarAplicacao(defensivoAId);
+
+    assertThat(quantidadeAplicacoes())
+            .isEqualTo(1L);
+
+    assertThat(consultarLiberacao())
+            .isEqualTo(liberacaoA);
+
+    assertThat(aplicacaoRepository
+            .buscarMaiorDataLiberacaoAtiva(talhaoId))
+            .isEqualTo(liberacaoA);
+
+    // Impede que a data de liberação seja alterada para nulo.
+    bloquearAlteracaoLiberacao(liberacaoA);
+
+    String motivo = "Cancelamento da ultima aplicacao para teste D3";
+
+    // O cancelamento deve provocar uma falha real no PostgreSQL.
+    Throwable erro = catchThrowable(() ->
+            aplicacaoService.cancelar(
+                    aplicacaoId,
+                    motivo,
+                    EMAIL_GESTOR
+            )
+    );
+
+    verificarViolacaoRestricao(erro);
+
+    // Consulta novamente a aplicação após o rollback.
+    Aplicacao aplicacao = aplicacaoRepository
+            .findById(aplicacaoId)
+            .orElseThrow();
+
+    // A aplicação deve permanecer ativa.
+    assertThat(aplicacao.isCancelada())
+            .isFalse();
+
+    // Os dados de auditoria não devem ser persistidos.
+    assertThat(aplicacao.getMotivoCancelamento())
+            .isNull();
+
+    assertThat(aplicacao.getCanceladaPor())
+            .isNull();
+
+    assertThat(aplicacao.getCanceladaEm())
+            .isNull();
+
+    // A data original da aplicação deve ser preservada.
+    assertThat(aplicacao.getDataLiberacaoCalculada())
+            .isEqualTo(liberacaoA);
+
+    assertThat(quantidadeAplicacoes())
+            .isEqualTo(1L);
+
+    // O talhão deve manter sua data de liberação.
+    assertThat(consultarLiberacao())
+            .isEqualTo(liberacaoA);
+
+    assertThat(aplicacaoRepository
+            .buscarMaiorDataLiberacaoAtiva(talhaoId))
+            .isEqualTo(liberacaoA);
+
+    // Controle positivo: remove a falha forçada.
+    removerRestricao();
+
+    aplicacaoService.cancelar(
+            aplicacaoId,
+            motivo,
+            EMAIL_GESTOR
+    );
+
+    Aplicacao depois = aplicacaoRepository
+            .findById(aplicacaoId)
+            .orElseThrow();
+
+    // O cancelamento agora deve ser persistido.
+    assertThat(depois.isCancelada())
+            .isTrue();
+
+    assertThat(depois.getMotivoCancelamento())
+            .isEqualTo(motivo);
+
+    assertThat(depois.getCanceladaPor())
+            .isNotNull();
+
+    assertThat(depois.getCanceladaEm())
+            .isNotNull();
+
+    // O registro original deve permanecer no histórico.
+    assertThat(quantidadeAplicacoes())
+            .isEqualTo(1L);
+
+    // Sem aplicações ativas, a liberação deve ser nula.
+    assertThat(consultarLiberacao())
+            .isNull();
+
+    assertThat(aplicacaoRepository
+            .buscarMaiorDataLiberacaoAtiva(talhaoId))
+            .isNull();
+}
+
     // ---------------------------------------------------------
     // Métodos auxiliares
     // ---------------------------------------------------------
