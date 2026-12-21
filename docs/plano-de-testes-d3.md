@@ -2,143 +2,159 @@
 
 ## 1. Identificação
 
-- **Task:** SCRUM-31.
-- **Requisito:** D3 — Consistência entre aplicação e talhão.
-- **Categoria:** Confiabilidade.
+| Informação | Descrição |
+|---|---|
+| Task | SCRUM-31 |
+| Driver arquitetural | D3 |
+| Atributo de qualidade | Confiabilidade |
+| Origem | RNF04 e observação de modelagem da seção 9.3 |
+| Histórias relacionadas | US-09, US-18 e US-19 |
+| Responsável | Antonio Lins |
+| Situação da validação | Concluída |
+
+## 2. Cenário arquitetural
+
+- **Estímulo:** ocorre uma falha no meio do registro ou do cancelamento de uma aplicação, entre gravar a aplicação e atualizar o talhão.
+- **Resposta:** a transação é desfeita e nem a aplicação nem a data do talhão são alteradas.
+- **Medida:** 0 casos de aplicação gravada com talhão desatualizado nos testes de falha.
 - **Origem:** RNF04, observação de modelagem da seção 9.3.
-- **Histórias relacionadas:** US-09, US-18 e US-19.
+- **Como verificar:** teste forçando falha no meio da operação.
+- **USs relacionadas:** US-09, US-18, US-19.
 
-## 2. Objetivo
+## 3. Objetivo
 
-Validar a consistência transacional entre o registro ou cancelamento de aplicações de defensivos e a atualização da data de liberação do talhão.
+Comprovar que as operações de registro e cancelamento de aplicações são executadas de maneira atômica, garantindo a consistência entre os registros de aplicação e a data de liberação do talhão.
 
-Garantir que uma falha durante a operação provoque o rollback da transação, impedindo a persistência de alterações parciais.
+## 4. Escopo
 
-## 3. Critérios de aceitação
+A validação contempla:
 
-- O registro da aplicação e a atualização do talhão devem ocorrer na mesma transação.
-- O cancelamento da aplicação e o recálculo da data de liberação devem ocorrer na mesma transação.
-- Uma falha durante a atualização do talhão deve desfazer o registro da aplicação.
-- Uma falha durante o recálculo deve desfazer o cancelamento.
-- A data de liberação anterior do talhão deve ser preservada em caso de falha.
-- Os dados de auditoria do cancelamento não devem ser persistidos quando ocorrer rollback.
-- Devem existir zero casos de inconsistência nos cenários de falha executados.
+- Registro da primeira aplicação de um talhão.
+- Registro de aplicações adicionais.
+- Cancelamento de aplicações.
+- Cancelamento da última aplicação ativa.
+- Atualização e recálculo da data de liberação.
+- Preservação dos dados de auditoria em caso de falha.
+- Rollback de transações.
+- Regressão do backend.
 
-## 4. Ambiente de teste
+## 5. Critérios de aceite
 
-- Backend: Java 21 e Spring Boot.
-- Banco de dados: PostgreSQL 16.
-- Ferramenta de testes: JUnit 5.
-- Gerenciamento de transações: Spring Transaction Management.
-- Gerenciamento de migrations: Flyway.
-- Perfil de execução: migrationtest.
-- Banco exclusivo de testes: agrosafe_migration_test.
+- Nenhuma aplicação deve permanecer parcialmente registrada após uma falha.
+- Nenhum cancelamento deve permanecer parcialmente persistido.
+- A data de liberação do talhão deve preservar seu valor anterior à falha.
+- Os dados de auditoria do cancelamento devem ser desfeitos em caso de rollback.
+- As operações devem funcionar normalmente quando não houver falhas.
+- Devem ser observados zero casos de inconsistência nos cenários de falha testados.
 
-## 5. Estratégia de teste
+## 6. Ambiente de testes
 
-Os testes deverão utilizar o PostgreSQL para validar o comportamento real das transações.
+| Componente | Tecnologia |
+|---|---|
+| Backend | Java e Spring Boot |
+| Banco de dados | PostgreSQL |
+| Persistência | Spring Data JPA |
+| Transações | Spring Transaction Management |
+| Testes | JUnit e AssertJ |
+| Migrações | Flyway |
+| Perfil de integração | migrationtest |
+| Banco de testes | agrosafe_migration_test |
 
-A simulação de falha será realizada por meio de restrições temporárias no banco de dados, impedindo a alteração da data de liberação do talhão.
+## 7. Estratégia de testes
 
-Os testes não deverão utilizar uma transação externa que interfira no gerenciamento transacional do service.
+Os testes de integração são implementados na classe:
 
-Após cada execução, as restrições temporárias e os dados criados deverão ser removidos.
+`backend/src/test/java/br/com/agrosafe/backend/AplicacaoRollbackIT.java`
 
-## 6. Cenários de teste
+A estratégia consiste em:
 
-### CT-D3-01 — Rollback no registro de aplicação
+1. Preparar os dados necessários em um banco isolado.
+2. Registrar o estado inicial das aplicações e do talhão.
+3. Criar uma restrição temporária no PostgreSQL.
+4. Executar o registro ou cancelamento da aplicação.
+5. Forçar uma falha durante a atualização do talhão.
+6. Confirmar a violação da restrição.
+7. Consultar novamente os registros persistidos.
+8. Verificar a preservação do estado anterior.
+9. Remover a restrição e executar um controle positivo.
+10. Limpar os dados utilizados pelo teste.
 
-1. Criar um talhão e dois defensivos.
-2. Registrar uma aplicação inicial.
-3. Verificar a data de liberação do talhão.
-4. Criar uma restrição que impeça a alteração dessa data.
-5. Tentar registrar uma nova aplicação que aumentaria a data de liberação.
-6. Verificar a ocorrência da falha.
-7. Consultar os registros persistidos.
+A classe de testes não utiliza `@Transactional`, permitindo que as transações sejam controladas pelos métodos reais do service.
 
-**Resultado esperado:**
+## 8. Casos de teste
 
-- A nova aplicação não deve permanecer no banco.
-- A aplicação anterior deve ser preservada.
-- A data de liberação do talhão deve permanecer inalterada.
+| ID | Cenário | Resultado esperado | Situação |
+|---|---|---|---|
+| CT-D3-01 | Falha no registro da segunda aplicação | Aplicação não persistida e data anterior preservada | Aprovado |
+| CT-D3-02 | Falha no cancelamento entre duas aplicações | Aplicação permanece ativa e data preservada | Aprovado |
+| CT-D3-03 | Registro sem falha | Aplicação persistida e data atualizada | Aprovado |
+| CT-D3-04 | Cancelamento sem falha | Cancelamento persistido e data recalculada | Aprovado |
+| CT-D3-05 | Falha no registro da primeira aplicação | Nenhuma aplicação persistida e data permanece nula | Aprovado |
+| CT-D3-06 | Falha no cancelamento da última aplicação ativa | Aplicação permanece ativa e data anterior preservada | Aprovado |
 
-### CT-D3-02 — Rollback no cancelamento de aplicação
+Os seis casos de validação são contemplados por quatro métodos automatizados de teste, incluindo seus controles positivos.
 
-1. Registrar duas aplicações no mesmo talhão.
-2. Verificar a maior data de liberação.
-3. Criar uma restrição que impeça o recálculo dessa data.
-4. Tentar cancelar a aplicação responsável pela maior data.
-5. Verificar a ocorrência da falha.
-6. Consultar a aplicação e o talhão.
+## 9. Implementação transacional
 
-**Resultado esperado:**
+Os métodos `registrar()` e `cancelar()` da classe `AplicacaoService` utilizam a anotação `@Transactional`.
 
-- A aplicação deve permanecer ativa.
-- Os dados de auditoria do cancelamento devem permanecer inalterados.
-- A data de liberação do talhão deve ser preservada.
+Essa implementação permite que a alteração da aplicação e a atualização da data de liberação do talhão ocorram dentro da mesma transação.
 
-### CT-D3-03 — Registro sem falha
+Caso uma falha de persistência provoque o rollback, nenhuma alteração parcial deve permanecer no banco de dados.
 
-1. Remover a restrição utilizada para simular a falha.
-2. Registrar novamente a aplicação.
-3. Consultar a aplicação e a data de liberação do talhão.
+A implementação existente foi preservada. Foram acrescentados testes de integração para ampliar a cobertura dos cenários de falha.
 
-**Resultado esperado:**
+## 10. Procedimento de execução
 
-- A aplicação deve ser registrada.
-- A data de liberação do talhão deve ser atualizada corretamente.
+A partir do diretório `backend`, com o PostgreSQL em execução e as credenciais do ambiente configuradas:
 
-### CT-D3-04 — Cancelamento sem falha
+### Testes específicos da D3
 
-1. Remover a restrição utilizada para simular a falha.
-2. Cancelar novamente a aplicação.
-3. Consultar os dados persistidos.
+`./mvnw clean test -Dtest=AplicacaoRollbackIT`
 
-**Resultado esperado:**
+### Testes de regressão
 
-- A aplicação deve ser marcada como cancelada.
-- A data de liberação deve ser recalculada corretamente.
+`./mvnw clean test`
 
-### CT-D3-05 — Falha no registro da primeira aplicação
+## 11. Resultados
 
-1. Criar um talhão sem aplicações.
-2. Impedir a alteração da data de liberação.
-3. Tentar registrar a primeira aplicação.
-4. Consultar os dados persistidos.
+| Indicador | Resultado |
+|---|---|
+| Testes automatizados específicos da D3 | 4 |
+| Cenários de falha aprovados | 4 |
+| Inconsistências observadas | 0 |
+| Testes de regressão | Aprovados |
+| Critério de aceite da D3 | Atendido |
 
-**Resultado esperado:**
+## 12. Evidências
 
-- Nenhuma aplicação deve ser persistida.
-- A data de liberação deve permanecer nula.
+- [Resultado dos testes de rollback](sprints/evidencias/d3/01-testes-rollback-d3.png)
+- [Resultado dos testes de regressão](sprints/evidencias/d3/02-testes-regressao-backend.png)
+- [Relatório de resultados da D3](sprints/evidencias/d3/resultados-testes-d3.md)
 
-### CT-D3-06 — Falha no cancelamento da última aplicação ativa
+## 13. Orientações para regressão
 
-1. Criar um talhão com uma única aplicação ativa.
-2. Impedir que a data de liberação seja alterada para nulo.
-3. Tentar cancelar a aplicação.
-4. Consultar os dados persistidos.
+Os testes da D3 devem ser executados novamente sempre que houver alterações relacionadas a:
 
-**Resultado esperado:**
+- Registro ou cancelamento de aplicações.
+- Atualização da data de liberação do talhão.
+- Regras de carência.
+- Persistência de aplicações.
+- Gerenciamento de transações.
+- Auditoria de cancelamentos.
 
-- A aplicação deve permanecer ativa.
-- A data de liberação deve permanecer inalterada.
-- Os dados de auditoria não devem ser persistidos.
+## 14. Limitações
 
-## 7. Resultados
+A validação contempla os cenários de falha transacional definidos neste plano, utilizando um banco PostgreSQL isolado.
 
-| Cenário | Descrição | Status |
-|---|---|---|
-| CT-D3-01 | Rollback no registro | Pendente |
-| CT-D3-02 | Rollback no cancelamento | Pendente |
-| CT-D3-03 | Registro sem falha | Pendente |
-| CT-D3-04 | Cancelamento sem falha | Pendente |
-| CT-D3-05 | Rollback na primeira aplicação | Pendente |
-| CT-D3-06 | Rollback na última aplicação ativa | Pendente |
+Não contempla testes de concorrência, interrupção de infraestrutura ou recuperação após indisponibilidade completa do banco de dados.
 
-## 8. Evidências
+Os resultados comprovam a ausência de inconsistências nos cenários executados, sem representar uma garantia absoluta para todos os possíveis tipos de falha.
 
-As evidências serão registradas após a execução dos testes automatizados no PostgreSQL.
+## 15. Conclusão
 
-## 9. Conclusão
+A validação da D3 foi concluída com sucesso.
 
-O requisito D3 será considerado atendido quando os cenários de falha forem executados sem casos de inconsistência entre as aplicações e a data de liberação dos talhões, comprovando o comportamento atômico das transações.
+Os testes demonstraram que, diante das falhas forçadas, as operações de registro e cancelamento são desfeitas integralmente, preservando a consistência entre as aplicações e a data de liberação do talhão.
+
+A medida estabelecida pela SCRUM-31 foi atendida, com zero casos de inconsistência observados nos cenários testados.
