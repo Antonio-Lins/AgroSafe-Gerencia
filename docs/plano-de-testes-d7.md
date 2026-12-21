@@ -157,3 +157,11 @@ As telas de aplicação, colheita e painel do AgroSafe apresentaram compatibilid
 O critério dimensional do requisito D7 foi atendido nas três telas obrigatórias.
 
 A validação deverá ser repetida a cada sprint, conforme estabelecido na Definition of Done da equipe, garantindo a manutenção da responsividade e da usabilidade do sistema.
+
+## 12. Manutenção e regressão
+
+Para garantir a continuidade do atendimento ao requisito D7, a equipe deverá repetir os testes de responsividade a cada sprint, conforme estabelecido na Definition of Done.
+
+O checklist de regressão deverá ser utilizado para registrar os resultados, identificar possíveis regressões e documentar eventuais correções.
+
+- [Checklist de regressão D7](checklist-regressao-d7.md)
