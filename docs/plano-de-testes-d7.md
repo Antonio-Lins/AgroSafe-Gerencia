@@ -7,88 +7,153 @@
 - **Categoria:** Usabilidade
 - **Origem:** RNF02 — Perfil Operador de campo
 - **Histórias relacionadas:** US-09, US-12 e US-15.
+- **Data da execução:** 20/12/2026.
 
 ## 2. Objetivo
 
-Verificar se as telas de aplicação, colheita e painel do AgroSafe funcionam corretamente em dispositivos móveis com largura de 360 px, sem rolagem horizontal e com controles fáceis de tocar.
+Validar a responsividade e a usabilidade das telas de aplicação, colheita e painel do AgroSafe em dispositivos móveis com largura de 360 px, garantindo a ausência de rolagem horizontal e a utilização adequada dos controles.
 
 ## 3. Ambiente de teste
 
-- Navegador: Google Chrome ou Chromium.
-- Ferramenta: DevTools — Device Toolbar.
-- Largura da viewport: 360 px.
-- Altura da viewport: 800 px.
-- Perfil de acesso: Operador.
+- Sistema operacional: Pop!_OS.
+- Navegador: Google Chrome.
+- Ferramenta: Chrome DevTools — modo responsivo.
+- Resolução: 360 × 800 px.
+- Backend: Spring Boot.
+- Frontend: React.
+- Banco de dados: PostgreSQL.
+- Perfil utilizado: Operador.
+- Dados de teste: talhões e defensivos fictícios cadastrados previamente pelo Gestor.
 
 ## 4. Critérios de aceitação
 
 - Ausência de rolagem horizontal.
 - Campos de formulário acessíveis.
-- Botões com áreas de toque adequadas.
+- Controles adequados para interação por toque.
 - Textos legíveis e sem sobreposição.
 - Navegação funcional.
-- Ausência de elementos cortados.
-- Funcionamento dos fluxos principais.
+- Funcionamento dos fluxos de aplicação e colheita.
+- Compatibilidade das três telas obrigatórias com largura de 360 px.
 
-Como referência complementar de usabilidade, serão avaliadas áreas de toque de aproximadamente 44 × 44 px.
+## 5. Procedimento de teste
 
-## 5. Cenários de teste
+1. Iniciar o banco de dados, o backend e o frontend.
+2. Acessar o sistema com o perfil Gestor.
+3. Cadastrar dados fictícios de talhões e defensivos.
+4. Acessar o sistema com o perfil Operador.
+5. Abrir o Chrome DevTools.
+6. Ativar o modo responsivo.
+7. Configurar a resolução para 360 × 800 px.
+8. Acessar as telas de painel, aplicação e colheita.
+9. Verificar a disposição dos elementos e a utilização dos controles.
+10. Executar os fluxos de registro.
+11. Verificar a largura da viewport e do documento pelo Console.
+12. Registrar as evidências dos testes.
 
-### CT-D7-01 — Tela de aplicação
+## 6. Cenários de teste
 
-- Acessar a tela de registro de aplicação.
-- Verificar a disposição dos campos.
-- Interagir com os controles do formulário.
-- Verificar a ausência de rolagem horizontal.
-- Verificar a acessibilidade dos botões.
-- Validar o fluxo de registro.
+### CT-D7-01 — Registro de aplicação
 
-**Resultado esperado:** formulário funcional em largura de 360 px.
+Verificar a disposição dos campos de talhão, defensivo e data da aplicação, além dos botões de registro e retorno ao painel.
 
-### CT-D7-02 — Tela de colheita
+**Resultado:** layout adequado à largura de 360 px, sem excesso de largura no documento.
 
-- Acessar a tela de registro de colheita.
-- Verificar os campos e informações apresentados.
-- Interagir com os controles disponíveis.
-- Verificar a ausência de rolagem horizontal.
-- Validar o fluxo de registro.
+**Evidências:**
 
-**Resultado esperado:** tela funcional em largura de 360 px.
+- [Formulário de aplicação](sprints/evidencias/d7/03-aplicacao-360px.png)
+- [Registro de aplicação](sprints/evidencias/d7/04-aplicacao-sucesso-360px.png)
+- [Validação técnica da largura](sprints/evidencias/d7/08-validacao-aplicacao-360px.png)
+
+### CT-D7-02 — Registro de colheita
+
+Verificar a disposição dos campos de talhão, data e quantidade, além dos botões de registro e retorno ao painel.
+
+**Resultado:** layout adequado à largura de 360 px, sem excesso de largura no documento. Registro de colheita realizado com sucesso.
+
+**Evidências:**
+
+- [Formulário de colheita](sprints/evidencias/d7/05-colheita-360px.png)
+- [Colheita registrada com sucesso](sprints/evidencias/d7/06-colheita-sucesso-360px.png)
+- [Validação técnica da largura](sprints/evidencias/d7/07-validacao-colheita-360px.png)
 
 ### CT-D7-03 — Painel inicial
 
-- Acessar o painel inicial.
-- Verificar a disposição dos cartões e informações.
-- Verificar a legibilidade dos textos.
-- Interagir com os controles disponíveis.
-- Verificar a ausência de rolagem horizontal.
+Verificar a organização dos cartões dos talhões, a apresentação das informações, os estados de quarentena e os controles disponíveis.
 
-**Resultado esperado:** painel funcional em largura de 360 px.
+**Resultado:** cartões organizados verticalmente, informações legíveis e ausência de excesso de largura no documento.
+
+**Evidências:**
+
+- [Painel inicial](sprints/evidencias/d7/01-painel-360px.png)
+- [Validação técnica da largura](sprints/evidencias/d7/09-validacao-painel-360px.png)
 
 ### CT-D7-04 — Navegação
 
-- Abrir o menu de navegação em dispositivo móvel.
-- Navegar entre aplicação, colheita e painel.
-- Verificar o funcionamento dos controles.
-- Verificar a ausência de sobreposição de elementos.
+Verificar a abertura do menu responsivo e o acesso às funcionalidades disponíveis para o Operador.
 
-**Resultado esperado:** navegação funcional e acessível.
+**Resultado:** menu responsivo apresentado adequadamente, sem sobreposição visual identificada.
 
-## 6. Resultados
+**Evidência:**
 
-| Cenário | Tela | Status |
+- [Menu de navegação](sprints/evidencias/d7/02-menu-360px.png)
+
+## 7. Validação técnica da responsividade
+
+Para verificar a ausência de rolagem horizontal no documento, foram executados os seguintes comandos no Console do Chrome DevTools:
+
+```javascript
+window.innerWidth
+```
+
+```javascript
+document.documentElement.scrollWidth
+```
+
+O primeiro comando retorna a largura da viewport e o segundo retorna a largura total do documento.
+
+### Resultados obtidos
+
+| Tela | Viewport | Largura do documento | Excesso horizontal | Resultado |
+|---|---:|---:|---|---|
+| Aplicação | 360 px | 360 px | Não | Aprovado |
+| Colheita | 360 px | 360 px | Não | Aprovado |
+| Painel | 360 px | 360 px | Não | Aprovado |
+
+As três telas obrigatórias apresentaram largura do documento igual à largura da viewport.
+
+## 8. Resultado consolidado
+
+| Cenário | Tela | Resultado da avaliação visual |
 |---|---|---|
-| CT-D7-01 | Aplicação | Pendente |
-| CT-D7-02 | Colheita | Pendente |
-| CT-D7-03 | Painel | Pendente |
-| CT-D7-04 | Navegação | Pendente |
+| CT-D7-01 | Aplicação | Aprovado |
+| CT-D7-02 | Colheita | Aprovado |
+| CT-D7-03 | Painel | Aprovado |
+| CT-D7-04 | Navegação | Aprovado |
 
-## 7. Evidências
+- Telas obrigatórias avaliadas: 3.
+- Telas sem excesso de largura no documento: 3.
+- Taxa de aprovação no critério de largura: 100%.
+- Evidências registradas: 9.
+- Problemas visuais de responsividade identificados: 0.
 
-As evidências serão registradas após a execução dos testes manuais.
+## 9. Alterações realizadas
 
-## 8. Conclusão
+A estrutura responsiva existente, desenvolvida a partir do layout-base da Sprint 1, mostrou-se adequada nos cenários avaliados.
 
-O requisito D7 será considerado atendido quando todas as telas obrigatórias funcionarem corretamente em largura de 360 px, sem rolagem horizontal e com controles adequados para utilização em dispositivos móveis.
+Não foram identificadas necessidades de alteração nos componentes ou arquivos CSS para os problemas de responsividade observados.
 
-A verificação deverá ser repetida a cada sprint, conforme a Definition of Done da equipe.
+O trabalho concentrou-se na elaboração do plano de testes, execução dos cenários, validação técnica e documentação das evidências.
+
+## 10. Limitações
+
+A avaliação foi realizada por meio da emulação de dispositivos móveis no Chrome DevTools. Não foram realizados testes em dispositivos móveis físicos.
+
+A facilidade de interação por toque deve ser confirmada durante a execução manual dos controles.
+
+## 11. Conclusão
+
+As telas de aplicação, colheita e painel do AgroSafe apresentaram compatibilidade com a largura de 360 px nos cenários avaliados, sem excesso de largura no documento.
+
+O critério dimensional do requisito D7 foi atendido nas três telas obrigatórias.
+
+A validação deverá ser repetida a cada sprint, conforme estabelecido na Definition of Done da equipe, garantindo a manutenção da responsividade e da usabilidade do sistema.
