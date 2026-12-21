@@ -1,5 +1,22 @@
 package br.com.agrosafe.backend;
 
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
 import br.com.agrosafe.backend.aplicacao.Aplicacao;
 import br.com.agrosafe.backend.aplicacao.AplicacaoRepository;
 import br.com.agrosafe.backend.aplicacao.AplicacaoService;
@@ -8,25 +25,6 @@ import br.com.agrosafe.backend.defensivo.Defensivo;
 import br.com.agrosafe.backend.defensivo.DefensivoRepository;
 import br.com.agrosafe.backend.talhao.Talhao;
 import br.com.agrosafe.backend.talhao.TalhaoRepository;
-
-import java.math.BigDecimal;
-import java.sql.SQLException;
-import java.time.Clock;
-import java.time.LocalDate;
-import java.util.UUID;
-
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
  * RD-02 / D3 - Consistência transacional.
@@ -198,6 +196,64 @@ class AplicacaoRollbackIT {
                 .isEqualTo(liberacaoB);
     }
 
+// ---------------------------------------------------------
+// RD02-03: Rollback no registro da primeira aplicação
+// ---------------------------------------------------------
+
+@Test
+@DisplayName("RD02-03: Falha na primeira aplicação preserva talhão sem liberação")
+void falhaNaPrimeiraAplicacaoPreservaTalhaoSemLiberacao() {
+
+    // Estado inicial: talhão sem aplicações.
+    assertThat(consultarLiberacao())
+            .isNull();
+
+    assertThat(quantidadeAplicacoes())
+            .isZero();
+
+    // Impede que a data de liberação deixe de ser nula.
+    bloquearAlteracaoLiberacao(null);
+
+    // A primeira aplicação deveria definir a liberação.
+    Throwable erro = catchThrowable(() ->
+            registrarAplicacao(defensivoAId)
+    );
+
+    verificarViolacaoRestricao(erro);
+
+    // Nenhuma aplicação deve permanecer no banco.
+    assertThat(quantidadeAplicacoes())
+            .isZero();
+
+    // O talhão deve preservar seu estado inicial.
+    assertThat(consultarLiberacao())
+            .isNull();
+
+    // Confirma a consistência com as aplicações ativas.
+    assertThat(aplicacaoRepository
+            .buscarMaiorDataLiberacaoAtiva(talhaoId))
+            .isNull();
+
+    // Controle positivo: a operação deve funcionar
+    // normalmente após remover a restrição.
+    removerRestricao();
+
+    Long aplicacaoId = registrarAplicacao(defensivoAId);
+
+    assertThat(aplicacaoRepository.existsById(aplicacaoId))
+            .isTrue();
+
+    assertThat(quantidadeAplicacoes())
+            .isEqualTo(1L);
+
+    assertThat(consultarLiberacao())
+            .isEqualTo(liberacaoA);
+
+    assertThat(aplicacaoRepository
+            .buscarMaiorDataLiberacaoAtiva(talhaoId))
+            .isEqualTo(liberacaoA);
+}
+
     // ---------------------------------------------------------
     // RD02-02: Rollback durante o cancelamento
     // ---------------------------------------------------------
@@ -284,6 +340,116 @@ class AplicacaoRollbackIT {
                 .isEqualTo(liberacaoA);
     }
 
+// ---------------------------------------------------------
+// RD02-04: Rollback no cancelamento da última aplicação
+// ---------------------------------------------------------
+
+@Test
+@DisplayName("RD02-04: Falha no cancelamento da última aplicação preserva a liberação")
+void falhaAoCancelarUltimaAplicacaoPreservaLiberacao() {
+
+    // Registra uma única aplicação no talhão.
+    Long aplicacaoId = registrarAplicacao(defensivoAId);
+
+    assertThat(quantidadeAplicacoes())
+            .isEqualTo(1L);
+
+    assertThat(consultarLiberacao())
+            .isEqualTo(liberacaoA);
+
+    assertThat(aplicacaoRepository
+            .buscarMaiorDataLiberacaoAtiva(talhaoId))
+            .isEqualTo(liberacaoA);
+
+    // Impede que a data de liberação seja alterada para nulo.
+    bloquearAlteracaoLiberacao(liberacaoA);
+
+    String motivo = "Cancelamento da ultima aplicacao para teste D3";
+
+    // O cancelamento deve provocar uma falha real no PostgreSQL.
+    Throwable erro = catchThrowable(() ->
+            aplicacaoService.cancelar(
+                    aplicacaoId,
+                    motivo,
+                    EMAIL_GESTOR
+            )
+    );
+
+    verificarViolacaoRestricao(erro);
+
+    // Consulta novamente a aplicação após o rollback.
+    Aplicacao aplicacao = aplicacaoRepository
+            .findById(aplicacaoId)
+            .orElseThrow();
+
+    // A aplicação deve permanecer ativa.
+    assertThat(aplicacao.isCancelada())
+            .isFalse();
+
+    // Os dados de auditoria não devem ser persistidos.
+    assertThat(aplicacao.getMotivoCancelamento())
+            .isNull();
+
+    assertThat(aplicacao.getCanceladaPor())
+            .isNull();
+
+    assertThat(aplicacao.getCanceladaEm())
+            .isNull();
+
+    // A data original da aplicação deve ser preservada.
+    assertThat(aplicacao.getDataLiberacaoCalculada())
+            .isEqualTo(liberacaoA);
+
+    assertThat(quantidadeAplicacoes())
+            .isEqualTo(1L);
+
+    // O talhão deve manter sua data de liberação.
+    assertThat(consultarLiberacao())
+            .isEqualTo(liberacaoA);
+
+    assertThat(aplicacaoRepository
+            .buscarMaiorDataLiberacaoAtiva(talhaoId))
+            .isEqualTo(liberacaoA);
+
+    // Controle positivo: remove a falha forçada.
+    removerRestricao();
+
+    aplicacaoService.cancelar(
+            aplicacaoId,
+            motivo,
+            EMAIL_GESTOR
+    );
+
+    Aplicacao depois = aplicacaoRepository
+            .findById(aplicacaoId)
+            .orElseThrow();
+
+    // O cancelamento agora deve ser persistido.
+    assertThat(depois.isCancelada())
+            .isTrue();
+
+    assertThat(depois.getMotivoCancelamento())
+            .isEqualTo(motivo);
+
+    assertThat(depois.getCanceladaPor())
+            .isNotNull();
+
+    assertThat(depois.getCanceladaEm())
+            .isNotNull();
+
+    // O registro original deve permanecer no histórico.
+    assertThat(quantidadeAplicacoes())
+            .isEqualTo(1L);
+
+    // Sem aplicações ativas, a liberação deve ser nula.
+    assertThat(consultarLiberacao())
+            .isNull();
+
+    assertThat(aplicacaoRepository
+            .buscarMaiorDataLiberacaoAtiva(talhaoId))
+            .isNull();
+}
+
     // ---------------------------------------------------------
     // Métodos auxiliares
     // ---------------------------------------------------------
@@ -322,24 +488,30 @@ class AplicacaoRollbackIT {
         );
     }
 
-    private void bloquearAlteracaoLiberacao(
-            LocalDate dataPermitida) {
+private void bloquearAlteracaoLiberacao(
+        LocalDate dataPermitida) {
 
-        String sql = """
-                ALTER TABLE talhoes
-                ADD CONSTRAINT %s
-                CHECK (
-                    id <> %d
-                    OR data_liberacao IS NOT DISTINCT FROM DATE '%s'
-                )
-                """.formatted(
-                nomeRestricao,
-                talhaoId,
-                dataPermitida
-        );
+    // Permite testar tanto datas existentes quanto
+    // talhões que ainda não possuem data de liberação.
+    String valorPermitido = dataPermitida == null
+            ? "NULL"
+            : "DATE '" + dataPermitida + "'";
 
-        jdbcTemplate.execute(sql);
-    }
+    String sql = """
+            ALTER TABLE talhoes
+            ADD CONSTRAINT %s
+            CHECK (
+                id <> %d
+                OR data_liberacao IS NOT DISTINCT FROM %s
+            )
+            """.formatted(
+            nomeRestricao,
+            talhaoId,
+            valorPermitido
+    );
+
+    jdbcTemplate.execute(sql);
+}
 
     private void verificarViolacaoRestricao(Throwable erro) {
 
